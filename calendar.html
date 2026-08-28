@@ -271,6 +271,11 @@
       color: var(--survey-color);
       border: 1px solid rgba(90,154,212,0.3);
     }
+    .cal-event.holiday {
+      background: rgba(148,163,184,0.16);
+      color: #94a3b8;
+      border: 1px solid rgba(148,163,184,0.28);
+    }
     a.cal-event { cursor: pointer; }
 
     /* Footer */
@@ -425,7 +430,7 @@
     </nav>
 
     <div class="hero">
-      <div class="overline">PSYCH 332 &mdash; Spring 2026</div>
+      <div class="overline">PSYCH 332 &mdash; Autumn 2026</div>
       <h1>Course Calendar</h1>
       <p>Quarter at a glance &mdash; Zoom lectures, in-person sessions, assignments, and practicums.</p>
     </div>
@@ -446,6 +451,7 @@
       <div class="legend-item"><div class="legend-dot" style="background: var(--assignment-color);"></div> Assignment</div>
       <div class="legend-item"><div class="legend-dot" style="background: var(--practicum-color);"></div> Practicum</div>
       <div class="legend-item"><div class="legend-dot" style="background: var(--survey-color);"></div> Survey</div>
+      <div class="legend-item"><div class="legend-dot" style="background: #94a3b8;"></div> Holiday</div>
     </div>
 
     <div class="cal-nav">
@@ -457,58 +463,64 @@
     <div class="cal-grid" id="calGrid"></div>
 
     <footer>
-      PSYCH 332 &mdash; <a href="https://canvas.uw.edu/courses/1884930" target="_blank" rel="noopener">Canvas Course Site</a> &mdash; University of Washington
+      PSYCH 332 &mdash; <a href="https://canvas.uw.edu/courses/1921854" target="_blank" rel="noopener">Canvas Course Site</a> &mdash; University of Washington
     </footer>
 
   </div>
 
 <script>
 (function() {
-  // ── Lecture schedule: Spring 2026, TuTh 12:30-2:20 PM ──
-  // UW Spring 2026 instruction begins March 30 (Monday)
+  // ── Lecture schedule: Autumn 2026, TuTh 12:30-2:20 PM ──
+  // UW Autumn 2026 instruction begins Wednesday, September 30; last lecture Thursday, December 10
   // Tuesdays = Zoom (remote), Thursdays = In-Person
+  // Source: "PSYCH 332 topic schedule autumn 2026.xlsx"
 
   const zoomLectures = [
-    { week: 1,  date: '2026-03-31', title: 'Course Introduction & Overview',          module: 1 },
-    { week: 2,  date: '2026-04-07', title: 'Brain Atlas & Allen Institute Resources',  module: 1 },
-    { week: 3,  date: '2026-04-14', title: 'Transcriptomics Data Analysis',            module: 1 },
-    { week: 4,  date: '2026-04-21', title: 'Connectomics & White Matter Tracts',       module: 1 },
-    { week: 5,  date: '2026-04-28', title: 'fMRI Meta-Analysis & Neurosynth',          module: 1 },
-    { week: 6,  date: '2026-05-05', title: 'Module 2 Introduction & EEG Basics',       module: 2 },
-    { week: 7,  date: '2026-05-12', title: 'EEG Signal Processing & Filtering',        module: 2 },
-    { week: 8,  date: '2026-05-19', title: 'Event-Related Potentials (ERPs)',           module: 2 },
-    { week: 9,  date: '2026-05-26', title: 'Frequency Analysis & Power Spectra',       module: 2 },
-    { week: 10, date: '2026-06-02', title: 'Advanced EEG & Course Wrap-Up',            module: 2 },
+    { week: 2 , date: '2026-10-06', title: 'Class online resources & 2D brain map visualizations', sub: 'Code: Intro to Google Colab & importing data', module: 1 },
+    { week: 3 , date: '2026-10-13', title: 'Introduction to transcriptomics & transcriptomic analyses', sub: 'Code: Transcriptomic visualizations', module: 1 },
+    { week: 4 , date: '2026-10-20', title: 'Diffusion spectrum imaging (DSI); analyzing fMRI & DSI data', sub: 'Code: fMRI & DSI visualizations', module: 1 },
+    { week: 5 , date: '2026-10-27', title: 'Time-frequency analysis & filtering noise', sub: 'Code: ECoG data import, Fourier transform', module: 2 },
+    { week: 6 , date: '2026-11-03', title: 'Spectral comparisons across regions', sub: 'Code: ECoG data analysis', module: 2 },
+    { week: 7 , date: '2026-11-10', title: 'Defining noise & signal', sub: 'Code: EEG data analysis', module: 2 },
+    { week: 8 , date: '2026-11-17', title: 'AI and neuroscience', sub: 'Code: Write custom analysis', module: 2 },
+    { week: 9 , date: '2026-11-24', title: 'Practicum 2 figure code review & Section 3 analysis', sub: 'Code: Statistical analyses', module: 2 },
+    { week: 10, date: '2026-12-01', title: 'EEG data interpretation', sub: 'Code: Statistical analyses', module: 2 },
+    { week: 11, date: '2026-12-08', title: 'Completing Sections 1 and 2 with Colab code', sub: 'Code: Statistical analyses & visualizations', module: 2 },
   ];
 
   const inPersonLectures = [
-    { week: 1,  date: '2026-04-02', title: 'Neuroanatomy Lab Orientation',              module: 1 },
-    { week: 2,  date: '2026-04-09', title: 'Brain Explorer Hands-On Session',           module: 1 },
-    { week: 3,  date: '2026-04-16', title: 'Gene Expression Mapping Workshop',          module: 1 },
-    { week: 4,  date: '2026-04-23', title: 'Structural Connectivity Discussion',        module: 1 },
-    { week: 5,  date: '2026-04-30', title: 'Functional Mapping Practicum Review',       module: 1 },
-    { week: 6,  date: '2026-05-07', title: 'EEG Recording Demonstration',               module: 2 },
-    { week: 7,  date: '2026-05-14', title: 'Live EEG Experiment',                       module: 2 },
-    { week: 8,  date: '2026-05-21', title: 'ERP Analysis Workshop',                     module: 2 },
-    { week: 9,  date: '2026-05-28', title: 'Brain-Behavior Correlations Lab',           module: 2 },
-    { week: 10, date: '2026-06-04', title: 'Final Presentations & Discussion',          module: 2 },
+    { week: 1 , date: '2026-10-01', title: 'Introduction to Neurobehavioral Lab & the history of neuroscience', sub: '', module: 1 },
+    { week: 2 , date: '2026-10-08', title: 'Grey matter structures', sub: 'Experiment: Human brain neuroanatomy', module: 1 },
+    { week: 3 , date: '2026-10-15', title: 'Functional magnetic resonance imaging (fMRI)', sub: 'Experiment: Perform an EKG', module: 1 },
+    { week: 4 , date: '2026-10-22', title: 'Basics of neurophysiology & task design', sub: 'Experiment: Perform an EOG; EEG task design', module: 1 },
+    { week: 5 , date: '2026-10-29', title: 'Overview of ECoG', sub: 'Experiment: Perform an EEG', module: 2 },
+    { week: 6 , date: '2026-11-05', title: 'Overview of EEG', sub: 'Experiment: EEG data collection during your task', module: 2 },
+    { week: 7 , date: '2026-11-12', title: 'Making high-quality EEG recordings', sub: 'Experiment: EEG data collection during your task', module: 2 },
+    { week: 8 , date: '2026-11-19', title: 'Therapeutic approaches', sub: 'Experiment: EEG data collection during your task', module: 2 },
+    { week: 10, date: '2026-12-03', title: 'Controversies', sub: 'Experiment: EEG data collection during your task', module: 2 },
+    { week: 11, date: '2026-12-10', title: 'The future of neuroscience (last lecture of the quarter)', sub: 'Experiment: EEG data collection; practicum reviews', module: 2 },
   ];
 
-  // ── Assignments (from Canvas API) ──
+  // ── University holidays / no-class days ──
+  const holidays = [
+    { date: '2026-11-26', title: 'Thanksgiving \u2014 no class' },
+  ];
+
+  // ── Assignments (Canvas course 1921854) ──
   const assignments = [
-    { date: '2026-04-07', label: 'First Class Poll',          type: 'assignment', pts: 0,  href: 'https://canvas.uw.edu/courses/1884930/assignments' },
-    { date: '2026-04-10', label: 'Practicum 1 Subsection 0',  type: 'assignment', pts: 10, href: 'https://canvas.uw.edu/courses/1884930/assignments' },
-    { date: '2026-04-20', label: 'Module 1 Practicum',        type: 'practicum',  pts: 40, href: 'module1-practicum.html' },
-    { date: '2026-05-18', label: 'Practicum 2 Subsection 0',  type: 'assignment', pts: 10, href: 'https://canvas.uw.edu/courses/1884930/assignments' },
-    { date: '2026-06-08', label: 'Module 2 Practicum',        type: 'practicum',  pts: 40, href: '#' },
-    { date: '2026-06-08', label: 'Feedback Survey',           type: 'survey',     pts: 0,  href: 'https://canvas.uw.edu/courses/1884930/assignments' },
-    { date: '2026-06-08', label: 'AI Questionnaire (EC)',     type: 'survey',     pts: 0,  href: 'https://canvas.uw.edu/courses/1884930/assignments' },
+    { date: '2026-10-06', label: 'First Class Poll', type: 'assignment', pts: 0, href: 'https://canvas.uw.edu/courses/1921854/assignments' },
+    { date: '2026-10-19', label: 'Practicum 1 Subsection 0', type: 'assignment', pts: 10, href: 'https://canvas.uw.edu/courses/1921854/assignments' },
+    { date: '2026-10-26', label: 'Module 1 Practicum', type: 'practicum', pts: 40, href: 'module1-practicum.html' },
+    { date: '2026-11-19', label: 'Practicum 2 Subsection 0', type: 'assignment', pts: 10, href: 'https://canvas.uw.edu/courses/1921854/assignments' },
+    { date: '2026-12-14', label: 'Module 2 Practicum', type: 'practicum', pts: 40, href: 'module2-practicum.html' },
+    { date: '2026-12-14', label: 'Feedback Survey', type: 'survey', pts: 0, href: 'https://canvas.uw.edu/courses/1921854/assignments' },
+    { date: '2026-12-14', label: 'AI Questionnaire (EC)', type: 'survey', pts: 0, href: 'https://canvas.uw.edu/courses/1921854/assignments' },
   ];
 
   // ── Practicum deadlines for countdown ──
   const practicums = [
-    { label: 'Module 1 Practicum', date: new Date(2026, 3, 20, 23, 59) }, // Apr 20
-    { label: 'Module 2 Practicum', date: new Date(2026, 5, 8, 23, 59) },  // Jun 8
+    { label: 'Module 1 Practicum', date: new Date(2026, 9, 26, 23, 59) },  // Oct 26
+    { label: 'Module 2 Practicum', date: new Date(2026, 11, 14, 23, 59) }, // Dec 14
   ];
 
   // ── Countdown timer ──
@@ -550,7 +562,7 @@
   zoomLectures.forEach(function(l) {
     addEvent(l.date, {
       type: 'zoom',
-      label: 'Wk ' + l.week + ' Zoom: ' + l.title,
+      label: 'Wk ' + l.week + ' Zoom: ' + l.title + (l.sub ? ' \u2014 ' + l.sub : ''),
       short: 'Wk' + l.week + ' Zoom',
       href: null
     });
@@ -559,10 +571,14 @@
   inPersonLectures.forEach(function(l) {
     addEvent(l.date, {
       type: 'inperson',
-      label: 'Wk ' + l.week + ' In-Person: ' + l.title,
+      label: 'Wk ' + l.week + ' In-Person: ' + l.title + (l.sub ? ' \u2014 ' + l.sub : ''),
       short: 'Wk' + l.week + ' Lab',
       href: null
     });
+  });
+
+  holidays.forEach(function(h) {
+    addEvent(h.date, { type: 'holiday', label: h.title, short: h.title, href: null });
   });
 
   assignments.forEach(function(a) {
@@ -580,8 +596,13 @@
   var dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   var monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
+  // Default view: the current month if we are inside Autumn 2026, otherwise October 2026
+  var _now = new Date();
   var currentYear = 2026;
-  var currentMonth = 2; // March = 2 (0-indexed)
+  var currentMonth = 9; // October = 9 (0-indexed)
+  if (_now.getFullYear() === 2026 && _now.getMonth() >= 8 && _now.getMonth() <= 11) {
+    currentMonth = _now.getMonth();
+  }
 
   var today = new Date();
   var todayStr = today.getFullYear() + '-' + String(today.getMonth()+1).padStart(2,'0') + '-' + String(today.getDate()).padStart(2,'0');
