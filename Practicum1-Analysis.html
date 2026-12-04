@@ -209,6 +209,14 @@
         .map-hover-tip .tip-sub { color: #a9bfd6; font-size: 11.5px; }
         .map-hover-tip .tip-note { color: #f0c77a; font-size: 11.5px; margin-top: 2px; }
         .add-gene-suggest-name { color: #8aacc8; font-size: 12px; }
+        .map-mark-wrap { position: relative; display: block; width: 100%; max-width: 800px; margin: 0 auto; }
+        .map-mark-wrap > img, .map-mark-wrap > canvas.map-base { display: block; width: 100%; box-sizing: border-box; }
+        .map-mark-overlay { position: absolute; pointer-events: none; }
+        .mark-hint { color: #8aacc8; font-size: 12.5px; margin: 4px 0 0; text-align: center; }
+        .mark-hint .mark-current { color: #ff5a5a; font-weight: 600; }
+        .zoom-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px; }
+        .zoom-row > div { flex: 1 1 300px; min-width: 280px; }
+        .chart-container.zoom-chart { min-height: 0; height: 280px; }
         .provenance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
         .prov-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.55; color: #c9d6e3; }
         .prov-card h3 { margin: 0 0 8px; color: #e8eef5; font-size: 16px; }
@@ -4138,7 +4146,17 @@
             </div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="saveStructureMapAsPNG('area_map_${safeRegion}')">&#128190; Save Brain Map as PNG</button><button class="export-btn" onclick="saveImageAsJPG('structureBrainImg', 'area_map_${safeRegion}')">&#128247; Save as JPG</button></div>`;
 
+            // Zoomed top-5 / bottom-5 gene charts (gene ranking only)
+            if (rankType !== 'functions') {
+                html += `<div class="zoom-row">
+                    <div><div id="structureTop5" class="chart-container zoom-chart"></div>
+                        <div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('structureTop5', 'top5_genes_${safeRegion}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('structureTop5', 'top5_genes_${safeRegion}')">&#128247; Save as JPG</button></div></div>
+                    <div><div id="structureBottom5" class="chart-container zoom-chart"></div>
+                        <div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('structureBottom5', 'bottom5_genes_${safeRegion}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('structureBottom5', 'bottom5_genes_${safeRegion}')">&#128247; Save as JPG</button></div></div>
+                </div>`;
+            }
             // Rank-ordered bar plot container
+            html += `<p id="structureMarkHint" class="mark-hint" style="margin-top:14px;"></p>`;
             html += `<div id="structureRankBar" class="chart-container"></div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('structureRankBar', 'rank_bar_${safeRegion}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('structureRankBar', 'rank_bar_${safeRegion}')">&#128247; Save as JPG</button></div>`;
 
@@ -4184,12 +4202,14 @@
                     const layoutF = {
                         ...PLOTLY_DARK_LAYOUT,
                         height: 800,
+                        hovermode: 'y',
                         dragmode: 'zoom',
                         margin: { l: 200, r: 50, t: 30, b: 50 },
                         xaxis: { title: 'Function Value', gridcolor: 'rgba(255,255,255,0.1)', zerolinecolor: 'rgba(255,255,255,0.1)' }
                     };
 
                     Plotly.newPlot('structureRankBar', [traceF], layoutF, PLOTLY_CONFIG);
+                    setupStructureMarking();
                 }
             } else {
                 // Gene expression ranked — sort ascending so strongest genes appear at top
@@ -4210,12 +4230,45 @@
                 const layoutG = {
                     ...PLOTLY_DARK_LAYOUT,
                     height: 800,
+                    hovermode: 'y',
                     dragmode: 'zoom',
                     margin: { l: 150, r: 50, t: 30, b: 50 },
                     xaxis: { title: 'Expression Level', gridcolor: 'rgba(255,255,255,0.1)', zerolinecolor: 'rgba(255,255,255,0.1)' }
                 };
 
                 Plotly.newPlot('structureRankBar', [traceG], layoutG, PLOTLY_CONFIG);
+
+                // Zoomed views of the five highest and five lowest genes in this region
+                const zoomPlot = (divId, items, color, title) => {
+                    const lo = Math.min(0, ...items.map(d => d.value)), hi = Math.max(0, ...items.map(d => d.value));
+                    const pad = (hi - lo) * 0.22 || 0.5;
+                    Plotly.newPlot(divId, [{
+                        y: items.map(d => d.gene),
+                        x: items.map(d => d.value),
+                        type: 'bar',
+                        orientation: 'h',
+                        marker: { color },
+                        text: items.map(d => d.value.toFixed(2)),
+                        textposition: 'outside',
+                        cliponaxis: false,
+                        textfont: { color: '#e8eef5', size: 12 },
+                        hovertemplate: '<b>%{y}</b><br>Expression: %{x:.2f}<extra></extra>'
+                    }], {
+                        ...PLOTLY_DARK_LAYOUT,
+                        height: 280,
+                        hovermode: 'y',
+                        showlegend: false,
+                        title: { text: title, font: { size: 14 }, x: 0.02, xanchor: 'left' },
+                        margin: { l: 110, r: 30, t: 45, b: 45 },
+                        bargap: 0.25,
+                        xaxis: { title: 'Expression (z)', range: [lo < 0 ? lo - pad : 0, hi > 0 ? hi + pad : 0], gridcolor: 'rgba(255,255,255,0.1)', zerolinecolor: 'rgba(255,255,255,0.35)' },
+                        yaxis: { automargin: true }
+                    }, PLOTLY_CONFIG);
+                };
+                const nZ = Math.min(5, sortedG.length);
+                zoomPlot('structureTop5', sortedG.slice(sortedG.length - nZ), '#d6604d', `Top ${nZ} genes in ${region.Name}`);
+                zoomPlot('structureBottom5', sortedG.slice(0, nZ), '#4393c3', `Bottom ${nZ} genes in ${region.Name}`);
+                setupStructureMarking();
             }
         }
 
@@ -4261,6 +4314,7 @@
             const layout2 = {
                 ...PLOTLY_DARK_LAYOUT,
                 height: 500,
+                hovermode: 'x',
                 margin: { l: 50, r: 50, t: 50, b: 150 },
                 xaxis: { tickangle: 45 },
                 yaxis: { title: 'Expression Level' }
@@ -4270,7 +4324,7 @@
             const isAdded = addedGenes.includes(geneName);
             let html = `<div id="geneHistogram" class="chart-container"></div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('geneHistogram', 'gene_histogram_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('geneHistogram', 'gene_histogram_${safeName}')">&#128247; Save as JPG</button></div>`;
-            html += `<div id="geneBarPlot" class="chart-container"></div>`;
+            html += `<div id="geneBarPlot" class="chart-container"></div><p id="geneMarkHint" class="mark-hint"></p>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('geneBarPlot', 'gene_barplot_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('geneBarPlot', 'gene_barplot_${safeName}')">&#128247; Save as JPG</button></div>`;
             if (isAdded) html += `<div style="margin-top: 20px; text-align: center;">
                 <div id="geneBrainMapFallback"><canvas id="geneBrainMap" style="width: 100%; max-width: 800px;"></canvas></div>
@@ -4303,14 +4357,16 @@
             Plotly.newPlot('geneBarPlot', [trace2], layout2, PLOTLY_CONFIG);
 
             if (isAdded) drawGeneOnBrainMap('geneBrainMap', geneName);
-            attachMapHover(document.getElementById('geneBrainImg'), geneHoverInfo(geneName));
-            attachMapHover(document.getElementById('geneBrainMap'), geneHoverInfo(geneName));
+            attachMapHover(document.getElementById('geneBrainImg'), withMarkNote('gene', geneHoverInfo(geneName)), { clickable: true });
+            attachMapHover(document.getElementById('geneBrainMap'), withMarkNote('gene', geneHoverInfo(geneName)), { clickable: true });
+            setupRegionMarking('gene');
             // Draw canvas fallback in case PNG is missing
             const geneImg = document.getElementById('geneBrainImg');
             if (geneImg) {
                 geneImg.addEventListener('error', function() {
                     document.getElementById('geneBrainMapFallback').style.display = 'block';
                     drawGeneOnBrainMap('geneBrainMap', geneName);
+                    refreshMapMarks('gene');
                 });
             }
         }
@@ -4359,6 +4415,7 @@
             const layout2 = {
                 ...PLOTLY_DARK_LAYOUT,
                 height: 500,
+                hovermode: 'x',
                 margin: { l: 50, r: 50, t: 50, b: 150 },
                 xaxis: { tickangle: 45 },
                 yaxis: { title: 'Connectivity Value' }
@@ -4367,7 +4424,7 @@
             const safeName = targetRegion.replace(/\s+/g, '_');
             let html = `<div id="dtiHistogram" class="chart-container"></div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('dtiHistogram', 'dti_histogram_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('dtiHistogram', 'dti_histogram_${safeName}')">&#128247; Save as JPG</button></div>`;
-            html += `<div id="dtiBarPlot" class="chart-container"></div>`;
+            html += `<div id="dtiBarPlot" class="chart-container"></div><p id="dtiMarkHint" class="mark-hint"></p>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('dtiBarPlot', 'dti_barplot_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('dtiBarPlot', 'dti_barplot_${safeName}')">&#128247; Save as JPG</button></div>`;
             html += `<div style="margin-top: 20px; text-align: center;">
                 <img id="dtiBrainImg"
@@ -4386,14 +4443,16 @@
             Plotly.newPlot('dtiHistogram', [trace1], layout1, PLOTLY_CONFIG);
             Plotly.newPlot('dtiBarPlot', [trace2], layout2, PLOTLY_CONFIG);
 
-            attachMapHover(document.getElementById('dtiBrainImg'), dtiHoverInfo(targetRegion));
-            attachMapHover(document.getElementById('dtiBrainMap'), dtiHoverInfo(targetRegion));
+            attachMapHover(document.getElementById('dtiBrainImg'), withMarkNote('dti', dtiHoverInfo(targetRegion)), { clickable: true });
+            attachMapHover(document.getElementById('dtiBrainMap'), withMarkNote('dti', dtiHoverInfo(targetRegion)), { clickable: true });
+            setupRegionMarking('dti');
             // Draw canvas fallback in case PNG is missing
             const dtiImg = document.getElementById('dtiBrainImg');
             if (dtiImg) {
                 dtiImg.addEventListener('error', function() {
                     document.getElementById('dtiBrainMapFallback').style.display = 'block';
                     drawDTIOnBrainMap('dtiBrainMap', targetRegion);
+                    refreshMapMarks('dti');
                 });
             }
         }
@@ -4441,6 +4500,7 @@
             const layout2 = {
                 ...PLOTLY_DARK_LAYOUT,
                 height: 500,
+                hovermode: 'x',
                 margin: { l: 50, r: 50, t: 50, b: 150 },
                 xaxis: { tickangle: 45 },
                 yaxis: { title: 'Association z (mean)' }
@@ -4449,7 +4509,7 @@
             const safeName = funcName.replace(/\s+/g, '_');
             let html = `<div id="fmriHistogram" class="chart-container"></div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('fmriHistogram', 'fmri_histogram_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('fmriHistogram', 'fmri_histogram_${safeName}')">&#128247; Save as JPG</button></div>`;
-            html += `<div id="fmriBarPlot" class="chart-container"></div>`;
+            html += `<div id="fmriBarPlot" class="chart-container"></div><p id="fmriMarkHint" class="mark-hint"></p>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('fmriBarPlot', 'fmri_barplot_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('fmriBarPlot', 'fmri_barplot_${safeName}')">&#128247; Save as JPG</button></div>`;
             html += `<div style="margin-top: 20px; text-align: center;">
                 <img id="fmriBrainImg"
@@ -4470,14 +4530,16 @@
             Plotly.newPlot('fmriHistogram', [trace1], layout1, PLOTLY_CONFIG);
             Plotly.newPlot('fmriBarPlot', [trace2], layout2, PLOTLY_CONFIG);
 
-            attachMapHover(document.getElementById('fmriBrainImg'), fmriHoverInfo(funcName));
-            attachMapHover(document.getElementById('fmriBrainMap'), fmriHoverInfo(funcName));
+            attachMapHover(document.getElementById('fmriBrainImg'), withMarkNote('fmri', fmriHoverInfo(funcName)), { clickable: true });
+            attachMapHover(document.getElementById('fmriBrainMap'), withMarkNote('fmri', fmriHoverInfo(funcName)), { clickable: true });
+            setupRegionMarking('fmri');
             // Draw canvas fallback in case PNG is missing
             const fmriImg = document.getElementById('fmriBrainImg');
             if (fmriImg) {
                 fmriImg.addEventListener('error', function() {
                     document.getElementById('fmriBrainMapFallback').style.display = 'block';
                     drawFMRIOnBrainMap('fmriBrainMap', funcName);
+                    refreshMapMarks('fmri');
                 });
             }
         }
@@ -4770,6 +4832,7 @@
 
             canvas.width = bmW + barW;
             canvas.height = bmH + titleH;
+            canvas.dataset.mapOffsetY = titleH;
 
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -4932,7 +4995,10 @@
 
         // Region under the pointer for a map picture (img, layout taken from its folder) or a map canvas
         function regionAtPointer(el, ev) {
-            const rect = el.getBoundingClientRect();
+            const bb = el.getBoundingClientRect();
+            // content box (inside any border), which is where the picture is drawn
+            const rect = { left: bb.left + el.clientLeft, top: bb.top + el.clientTop,
+                           width: el.clientWidth || bb.width, height: el.clientHeight || bb.height };
             if (!rect.width || !rect.height) return null;
             if (el.tagName === 'IMG') {
                 if (!el.naturalWidth) return null;
@@ -4944,7 +5010,8 @@
                 const py = (ev.clientY - rect.top) * el.naturalHeight / rect.height / k;
                 return regionAtMapPixel((px - L.offsetX) / L.scale, (py - L.offsetY) / L.scale);
             }
-            return regionAtMapPixel((ev.clientX - rect.left) * el.width / rect.width, (ev.clientY - rect.top) * el.height / rect.height);
+            const offY = Number(el.dataset.mapOffsetY || 0);
+            return regionAtMapPixel((ev.clientX - rect.left) * el.width / rect.width, (ev.clientY - rect.top) * el.height / rect.height - offY);
         }
 
         const fmtVal = (v, d = 2) => (v === undefined || v === null || isNaN(v)) ? 'n/a' : Number(v).toFixed(d);
@@ -5024,6 +5091,272 @@
                 if (structureCtrlRef) structureCtrlRef.setValue(name);
                 updateStructureView(name);
             });
+        }
+
+        // ========== MARK A REGION ON A BAR CHART AND ITS MAP ==========
+        // Clicking a bar (or a region on the map) brackets that region in bright red on both;
+        // clicking it again clears the mark. The mark is kept when the gene, seed or term changes.
+        const MARK_RED = '#ff1a1a';
+        const markedRegion = { gene: null, dti: null, fmri: null };
+        const MARK_SECTIONS = {
+            gene: { bar: 'geneBarPlot', maps: ['geneBrainImg', 'geneBrainMap'], hint: 'geneMarkHint' },
+            dti:  { bar: 'dtiBarPlot',  maps: ['dtiBrainImg',  'dtiBrainMap'],  hint: 'dtiMarkHint' },
+            fmri: { bar: 'fmriBarPlot', maps: ['fmriBrainImg', 'fmriBrainMap'], hint: 'fmriMarkHint' }
+        };
+        let regionIndexMap = null, regionIndexNames = null;
+
+        // One byte per map pixel: 1-based index of the course region it belongs to (0 = none)
+        function getRegionIndexMap() {
+            if (regionIndexMap) return regionIndexMap;
+            const W = labeledBrainMap.width, H = labeledBrainMap.height;
+            if (!decodedBrainMap) decodedBrainMap = decodeRLE(labeledBrainMap.rle_rows, W, H);
+            regionIndexNames = metadata.region_metadata.map(r => r.Name);
+            const idOf = new Map(regionIndexNames.map((n, i) => [n, i + 1]));
+            const byPixelId = {};
+            const out = new Uint8Array(W * H);
+            for (let y = 0; y < H; y++) {
+                const row = decodedBrainMap[y];
+                if (!row) continue;
+                for (let x = 0; x < Math.min(row.length, W); x++) {
+                    const pid = effectivePixelId(row[x], x, y);
+                    let v = byPixelId[pid];
+                    if (v === undefined) { const nm = PIXEL_TO_REGION[pid]; v = byPixelId[pid] = (nm && idOf.get(nm)) || 0; }
+                    if (v) out[y * W + x] = v;
+                }
+            }
+            regionIndexMap = out;
+            return out;
+        }
+
+        // Square dilation of a 0/1 mask by r, as a row pass then a column pass with running counts
+        function dilateMask(mask, bw, bh, r) {
+            const hd = new Uint8Array(bw * bh), out = new Uint8Array(bw * bh);
+            for (let y = 0; y < bh; y++) {
+                let c = 0;
+                for (let x = 0; x < Math.min(r, bw); x++) c += mask[y * bw + x];
+                for (let x = 0; x < bw; x++) {
+                    if (x + r < bw) c += mask[y * bw + x + r];
+                    if (x - r - 1 >= 0) c -= mask[y * bw + x - r - 1];
+                    hd[y * bw + x] = c > 0 ? 1 : 0;
+                }
+            }
+            for (let x = 0; x < bw; x++) {
+                let c = 0;
+                for (let y = 0; y < Math.min(r, bh); y++) c += hd[y * bw + x];
+                for (let y = 0; y < bh; y++) {
+                    if (y + r < bh) c += hd[(y + r) * bw + x];
+                    if (y - r - 1 >= 0) c -= hd[(y - r - 1) * bw + x];
+                    out[y * bw + x] = c > 0 ? 1 : 0;
+                }
+            }
+            return out;
+        }
+
+        // The mark round a region: a red ring r map pixels wide just outside it (code 1), edged on
+        // both sides by a dark line h pixels wide (code 2) so it shows on red and on white alike
+        function regionRing(name, r, h) {
+            if (!labeledBrainMap) return null;
+            const W = labeledBrainMap.width, H = labeledBrainMap.height;
+            const lab = getRegionIndexMap();
+            const id = regionIndexNames.indexOf(name) + 1;
+            if (!id) return null;
+            let x0 = W, x1 = -1, y0 = H, y1 = -1;
+            for (let i = 0; i < lab.length; i++) {
+                if (lab[i] !== id) continue;
+                const x = i % W, y = (i - x) / W;
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+            }
+            if (x1 < 0) return null;
+            const e = r + h;
+            const bx0 = Math.max(0, x0 - e), bx1 = Math.min(W - 1, x1 + e);
+            const by0 = Math.max(0, y0 - e), by1 = Math.min(H - 1, y1 + e);
+            const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
+            const mask = new Uint8Array(bw * bh);
+            for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) mask[y * bw + x] = lab[(y + by0) * W + x + bx0] === id ? 1 : 0;
+            const d1 = dilateMask(mask, bw, bh, r);
+            const red = new Uint8Array(bw * bh);
+            for (let i = 0; i < red.length; i++) red[i] = d1[i] && !mask[i] ? 1 : 0;
+            const d2 = dilateMask(red, bw, bh, h);
+            const ring = new Uint8Array(bw * bh);
+            for (let i = 0; i < ring.length; i++) ring[i] = red[i] ? 1 : (d2[i] ? 2 : 0);
+            return { bx0, by0, bw, bh, ring };
+        }
+
+        // Put a map picture or canvas in a wrapper with a transparent canvas on top for the mark
+        function ensureMarkOverlay(el) {
+            if (!el) return null;
+            if (el._markOverlay) return el._markOverlay;
+            const wrap = document.createElement('div');
+            wrap.className = 'map-mark-wrap';
+            el.parentNode.insertBefore(wrap, el);
+            wrap.appendChild(el);
+            if (el.tagName === 'CANVAS') el.classList.add('map-base');
+            const ov = document.createElement('canvas');
+            ov.className = 'map-mark-overlay';
+            wrap.appendChild(ov);
+            el._markOverlay = ov;
+            return ov;
+        }
+
+        // Natural size of the map element and how map pixel (x, y) is placed in it
+        function mapPlacement(el) {
+            if (el.tagName === 'IMG') {
+                if (!el.naturalWidth) return null;
+                const folder = Object.keys(MAP_PICTURE_LAYOUT).find(f => decodeURIComponent(el.src).includes('/' + f + '/'));
+                if (!folder) return null;
+                const L = MAP_PICTURE_LAYOUT[folder], k = el.naturalHeight / L.refHeight;
+                return { W: el.naturalWidth, H: el.naturalHeight, scale: k * L.scale, offX: k * L.offsetX, offY: k * L.offsetY };
+            }
+            if (!el.width || el.width < 400) return null;            // canvas not drawn yet
+            return { W: el.width, H: el.height, scale: 1, offX: 0, offY: Number(el.dataset.mapOffsetY || 0) };
+        }
+
+        function drawMapMark(el, name) {
+            if (!el) return;
+            const ov = ensureMarkOverlay(el);
+            if (el.tagName === 'IMG' && !el.naturalWidth) {
+                if (!el._markWaiting) {
+                    el._markWaiting = true;
+                    el.addEventListener('load', () => { el._markWaiting = false; drawMapMark(el, el._markName); }, { once: true });
+                }
+                el._markName = name;
+                return;
+            }
+            el._markName = name;
+            const P = mapPlacement(el);
+            const ctx = ov.getContext('2d');
+            if (!P) { ctx.clearRect(0, 0, ov.width, ov.height); return; }
+            if (ov.width !== P.W || ov.height !== P.H) { ov.width = P.W; ov.height = P.H; }
+            ov.style.left = el.clientLeft + 'px';
+            ov.style.top = el.clientTop + 'px';
+            ov.style.width = `calc(100% - ${2 * el.clientLeft}px)`;
+            ov.style.height = `calc(100% - ${2 * el.clientTop}px)`;
+            ctx.clearRect(0, 0, ov.width, ov.height);
+            if (!name) return;
+            // ring about 3.5 screen pixels wide at the size the map is shown
+            const shownW = el.clientWidth || Math.min(800, P.W);
+            const screenPerMapPx = (shownW / P.W) * P.scale;
+            const r = Math.max(2, Math.round(3 / screenPerMapPx));
+            const h = Math.max(1, Math.round(1 / screenPerMapPx));
+            const R = regionRing(name, r, h);
+            if (!R) return;
+            const X0 = Math.max(0, Math.floor(P.offX + P.scale * R.bx0)), X1 = Math.min(P.W - 1, Math.ceil(P.offX + P.scale * (R.bx0 + R.bw)));
+            const Y0 = Math.max(0, Math.floor(P.offY + P.scale * R.by0)), Y1 = Math.min(P.H - 1, Math.ceil(P.offY + P.scale * (R.by0 + R.bh)));
+            if (X1 < X0 || Y1 < Y0) return;
+            const img = ctx.createImageData(X1 - X0 + 1, Y1 - Y0 + 1);
+            const d = img.data;
+            for (let Y = Y0; Y <= Y1; Y++) {
+                const my = Math.floor((Y - P.offY) / P.scale) - R.by0;
+                if (my < 0 || my >= R.bh) continue;
+                for (let X = X0; X <= X1; X++) {
+                    const mx = Math.floor((X - P.offX) / P.scale) - R.bx0;
+                    if (mx < 0 || mx >= R.bw) continue;
+                    const code = R.ring[my * R.bw + mx];
+                    if (!code) continue;
+                    const o = ((Y - Y0) * (X1 - X0 + 1) + (X - X0)) * 4;
+                    if (code === 1) { d[o] = 255; d[o + 1] = 26; d[o + 2] = 26; d[o + 3] = 255; }
+                    else { d[o] = 20; d[o + 1] = 10; d[o + 2] = 10; d[o + 3] = 235; }
+                }
+            }
+            ctx.putImageData(img, X0, Y0);
+        }
+
+        // Bracket one category of a bar chart in red: a red outline on the bar, a red box round its
+        // slot and a red, bold tick label. axis is 'x' for vertical bars, 'y' for horizontal bars.
+        function applyBarMark(divId, label, axis) {
+            const gd = document.getElementById(divId);
+            if (!gd || !gd.data || !gd.data[0]) return;
+            const cats = gd.data[0][axis] || [];
+            const i = label ? cats.indexOf(label) : -1;
+            const lineColor = cats.map((c, j) => j === i ? MARK_RED : 'rgba(0,0,0,0)');
+            const lineWidth = cats.map((c, j) => j === i ? 3 : 0);
+            const shapes = ((gd.layout && gd.layout.shapes) || []).filter(sh => sh.name !== 'regionMark');
+            if (i >= 0) {
+                const box = { type: 'rect', name: 'regionMark', layer: 'below', line: { color: MARK_RED, width: 2.5 }, fillcolor: 'rgba(255,26,26,0.10)' };
+                if (axis === 'x') Object.assign(box, { xref: 'x', yref: 'paper', x0: i - 0.5, x1: i + 0.5, y0: 0, y1: 1 });
+                else Object.assign(box, { yref: 'y', xref: 'paper', y0: i - 0.5, y1: i + 0.5, x0: 0, x1: 1 });
+                shapes.push(box);
+            }
+            const relayout = { shapes, showlegend: false };
+            // Colour the tick label too, but only where every label is already shown (forcing all
+            // 150 gene labels onto the tall chart would make them overlap)
+            const fa = gd._fullLayout && gd._fullLayout[axis + 'axis'];
+            if (fa && ((fa.tickmode === 'array') || (fa._vals && fa._vals.length >= cats.length))) {
+                relayout[axis + 'axis.tickmode'] = 'array';
+                relayout[axis + 'axis.tickvals'] = cats;
+                relayout[axis + 'axis.ticktext'] = cats.map((c, j) => j === i ? `<span style="color:${MARK_RED}"><b>${escapeHtml(c)}</b></span>` : escapeHtml(c));
+            }
+            Plotly.update(gd, { 'marker.line.color': [lineColor], 'marker.line.width': [lineWidth] }, relayout);
+        }
+
+        function updateMarkHint(section) {
+            const el = document.getElementById(MARK_SECTIONS[section].hint);
+            if (!el) return;
+            const name = markedRegion[section];
+            el.innerHTML = name
+                ? `Marked: <span class="mark-current">${escapeHtml(name)}</span> &mdash; click it again, on the bars or the map, to clear.`
+                : 'Click a bar, or a region on the map, to mark that region in red on both.';
+        }
+
+        function markRegion(section, name) {
+            markedRegion[section] = name || null;
+            const S = MARK_SECTIONS[section];
+            applyBarMark(S.bar, markedRegion[section], 'x');
+            S.maps.forEach(id => drawMapMark(document.getElementById(id), markedRegion[section]));
+            updateMarkHint(section);
+        }
+        function toggleMarkRegion(section, name) {
+            if (!name) return;
+            markRegion(section, markedRegion[section] === name ? null : name);
+        }
+
+        // Wire a section's bar chart and maps after they are drawn, and restore any earlier mark
+        function setupRegionMarking(section) {
+            const S = MARK_SECTIONS[section];
+            const gd = document.getElementById(S.bar);
+            if (gd && gd.on) gd.on('plotly_click', ev => { if (ev && ev.points && ev.points[0]) toggleMarkRegion(section, ev.points[0].x); });
+            S.maps.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                ensureMarkOverlay(el);
+                el.addEventListener('click', ev => {
+                    const name = regionAtPointer(el, ev);
+                    if (!name) return;
+                    toggleMarkRegion(section, name);
+                    hideMapTooltip();
+                });
+            });
+            markRegion(section, markedRegion[section]);
+        }
+        function refreshMapMarks(section) {
+            MARK_SECTIONS[section].maps.forEach(id => drawMapMark(document.getElementById(id), markedRegion[section]));
+        }
+        // Hover text for maps whose regions can be clicked to mark them
+        function withMarkNote(section, infoFn) {
+            return (name) => infoFn(name) + `<div class="tip-note">${markedRegion[section] === name ? 'marked &mdash; click to clear' : 'click to mark on the bar chart'}</div>`;
+        }
+
+        // Structure Selector: bracket one gene (or function) across the ranked chart and the zoom charts
+        let markedStructureItem = null;
+        const STRUCTURE_BAR_IDS = ['structureRankBar', 'structureTop5', 'structureBottom5'];
+        function markStructureItem(label) {
+            markedStructureItem = label || null;
+            STRUCTURE_BAR_IDS.forEach(id => applyBarMark(id, markedStructureItem, 'y'));
+            const hint = document.getElementById('structureMarkHint');
+            if (hint) hint.innerHTML = markedStructureItem
+                ? `Marked: <span class="mark-current">${escapeHtml(markedStructureItem)}</span> &mdash; click it again to clear.`
+                : 'Click a bar to mark it in red on every chart below.';
+        }
+        function setupStructureMarking() {
+            STRUCTURE_BAR_IDS.forEach(id => {
+                const gd = document.getElementById(id);
+                if (gd && gd.on) gd.on('plotly_click', ev => {
+                    if (!ev || !ev.points || !ev.points[0]) return;
+                    const lab = ev.points[0].y;
+                    markStructureItem(markedStructureItem === lab ? null : lab);
+                });
+            });
+            markStructureItem(markedStructureItem);
         }
 
         function drawRegionOnBrainMap(canvasId, brainMapIds, regionName) {
