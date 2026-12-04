@@ -3555,14 +3555,21 @@
             const nTraces = plotDiv.data.length;
             if (nTraces > CG_BASE_TRACES) {
                 const toRemove = [];
-                for (let i = CG_BASE_TRACES; i < nTraces; i++) toRemove.push(CG_BASE_TRACES);
+                for (let i = CG_BASE_TRACES; i < nTraces; i++) toRemove.push(i);
                 Plotly.deleteTraces('clustergramPlot', toRemove);
             }
         }
 
         // Draw the red path on the appropriate dendrogram
-        function drawDendroPath(axis, idxA, idxB) {
+        // paths: [{ axis: 'row' | 'col', idxA, idxB }, ...] — one red path per dendrogram
+        function drawDendroPaths(paths) {
             removePathTraces();
+            for (const p of paths) addDendroPathTrace(p.axis, p.idxA, p.idxB);
+        }
+        function drawDendroPath(axis, idxA, idxB) {
+            drawDendroPaths([{ axis, idxA, idxB }]);
+        }
+        function addDendroPathTrace(axis, idxA, idxB) {
             if (axis === 'row') {
                 const pathData = buildRowPathTrace(cgState.rowRoot, cgState.rowOrder, idxA, idxB);
                 if (!pathData) return;
@@ -3659,6 +3666,13 @@
         }
 
         // --- Distance calculator ---
+        function cgIndexOnAxis(name, axis) {
+            const labels = axis === 'row' ? cgState.rowLabels : cgState.colLabels;
+            const i = labels.indexOf(name);
+            if (i >= 0) return i;
+            return labels.findIndex(l => l.toLowerCase() === name.toLowerCase());
+        }
+
         function cgFindItem(name) {
             const rowIdx = cgState.rowLabels.indexOf(name);
             if (rowIdx >= 0) return { axis: 'row', idx: rowIdx };
@@ -3705,17 +3719,40 @@
             const result = findPathBetweenLeaves(root, item1.idx, item2.idx);
             const lcaDist = result ? result.distance : null;
 
+            // If both items also label the other axis (e.g. DTI: brain areas are both rows and columns),
+            // trace them on that dendrogram too
+            const otherAxis = item1.axis === 'row' ? 'col' : 'row';
+            const oA = cgIndexOnAxis(name1, otherAxis), oB = cgIndexOnAxis(name2, otherAxis);
+            const paths = [{ axis: item1.axis, idxA: item1.idx, idxB: item2.idx }];
+            let otherHtml = '';
+            if (oA >= 0 && oB >= 0 && oA !== oB) {
+                paths.push({ axis: otherAxis, idxA: oA, idxB: oB });
+                let oVecA, oVecB;
+                if (otherAxis === 'row') {
+                    const rowM = cgState.rowMatrix || zMatrix;
+                    oVecA = rowM[oA]; oVecB = rowM[oB];
+                } else {
+                    oVecA = zMatrix.map(row => row[oA]); oVecB = zMatrix.map(row => row[oB]);
+                }
+                const oDirect = cgDistance(oVecA, oVecB, metric);
+                const oRes = findPathBetweenLeaves(otherAxis === 'row' ? cgState.rowRoot : cgState.colRoot, oA, oB);
+                otherHtml = `<br><span style="color:#8aacc8;">As ${otherAxis === 'row' ? 'rows' : 'columns'}:</span> <strong>Direct ${metric} distance:</strong> ${oDirect.toFixed(4)}`;
+                if (oRes) otherHtml += ` &nbsp;|&nbsp; <strong>Dendrogram LCA height:</strong> ${oRes.distance.toFixed(4)}`;
+            }
+
             // Show distance info
             const pathDiv = document.getElementById('cgPathDisplay');
             pathDiv.style.display = 'block';
             const labels = item1.axis === 'row' ? cgState.rowLabels : cgState.colLabels;
             let html = `<strong>${labels[item1.idx]}</strong> ↔ <strong>${labels[item2.idx]}</strong> &nbsp;|&nbsp; `;
+            if (otherHtml) html += `<span style="color:#8aacc8;">As ${item1.axis === 'row' ? 'rows' : 'columns'}:</span> `;
             html += `<strong>Direct ${metric} distance:</strong> ${directDist.toFixed(4)}`;
             if (lcaDist !== null) html += ` &nbsp;|&nbsp; <strong>Dendrogram LCA height:</strong> ${lcaDist.toFixed(4)}`;
+            html += otherHtml;
             document.getElementById('cgPathText').innerHTML = html;
 
-            // Draw the red path on the dendrogram
-            drawDendroPath(item1.axis, item1.idx, item2.idx);
+            // Draw the red path on the dendrogram(s)
+            drawDendroPaths(paths);
         }
 
         // --- Click-to-select handler for axis labels and dendrograms ---
