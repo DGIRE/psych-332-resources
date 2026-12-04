@@ -2280,6 +2280,7 @@
                 metadata.region_metadata.map(r => r.Name),
                 updateStructureView
             );
+            structureCtrlRef = structureCtrl;
             const geneCtrl = createSearchableSelect(
                 document.getElementById('geneSelect'),
                 metadata.gene_names,
@@ -4116,7 +4117,8 @@
 
             // Brain area image from PNG
             const imgFile = encodeURIComponent(region.Name + '.png');
-            html += `<div style="margin-top: 20px; text-align: center;">
+            html += `<p style="margin: 18px 0 0; text-align: center; color: #8aacc8; font-size: 13px;">Click any region on the map to select it.</p>`;
+            html += `<div style="margin-top: 8px; text-align: center;">
                 <img id="structureBrainImg"
                      src="Data/area-selection/${imgFile}"
                      alt="Brain area: ${region.Name}"
@@ -4133,6 +4135,10 @@
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('structureRankBar', 'rank_bar_${safeRegion}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('structureRankBar', 'rank_bar_${safeRegion}')">&#128247; Save as JPG</button></div>`;
 
             document.getElementById('structureContent').innerHTML = html;
+
+            // Clicking a region on the picture (or on the canvas fallback) selects it
+            makeStructureMapClickable(document.getElementById('structureBrainImg'));
+            makeStructureMapClickable(document.getElementById('structureBrainMap'));
 
             // If PNG fails to load, fall back to the canvas brain map
             const img = document.getElementById('structureBrainImg');
@@ -4846,6 +4852,68 @@
             ctx.restore();
 
             // Brain map rendering complete (PNG is primary, canvas is fallback)
+        }
+
+        // ========== CLICK-TO-SELECT ON THE STRUCTURE MAP ==========
+        // The pictures in Data/area-selection (959 x 346) contain the labelled brain map scaled by 0.45
+        // and offset by (16, 45) px below a title; the canvas fallback uses map coordinates directly.
+        const AREA_IMG = { width: 959, scale: 0.45, offsetX: 16, offsetY: 45 };
+        let structureCtrlRef = null;
+        let courseRegionNames = null;
+
+        function regionAtMapPixel(x, y) {
+            if (!labeledBrainMap) return null;
+            const W = labeledBrainMap.width, H = labeledBrainMap.height;
+            if (!decodedBrainMap) decodedBrainMap = decodeRLE(labeledBrainMap.rle_rows, W, H);
+            if (!courseRegionNames) courseRegionNames = new Set(metadata.region_metadata.map(r => r.Name));
+            const look = (xx, yy) => {
+                if (xx < 0 || yy < 0 || xx >= W || yy >= H) return null;
+                const row = decodedBrainMap[yy];
+                if (!row || xx >= row.length) return null;
+                const name = PIXEL_TO_REGION[effectivePixelId(row[xx], xx, yy)];
+                return name && courseRegionNames.has(name) ? name : null;
+            };
+            x = Math.round(x); y = Math.round(y);
+            let hit = look(x, y);
+            // On an outline or label, take the nearest region within a few pixels
+            for (let r = 1; !hit && r <= 6; r++) {
+                for (let dy = -r; dy <= r && !hit; dy++) {
+                    for (let dx = -r; dx <= r && !hit; dx++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dy)) === r) hit = look(x + dx, y + dy);
+                    }
+                }
+            }
+            return hit;
+        }
+
+        // Map pointer position on the picture (img) or canvas to a course region name
+        function regionAtPointer(el, ev) {
+            const rect = el.getBoundingClientRect();
+            if (!rect.width || !rect.height) return null;
+            if (el.tagName === 'IMG') {
+                if (!el.naturalWidth) return null;
+                const k = el.naturalWidth / AREA_IMG.width;           // in case the pictures are re-rendered at another size
+                const px = (ev.clientX - rect.left) * el.naturalWidth / rect.width / k;
+                const py = (ev.clientY - rect.top) * el.naturalHeight / rect.height / k;
+                return regionAtMapPixel((px - AREA_IMG.offsetX) / AREA_IMG.scale, (py - AREA_IMG.offsetY) / AREA_IMG.scale);
+            }
+            return regionAtMapPixel((ev.clientX - rect.left) * el.width / rect.width, (ev.clientY - rect.top) * el.height / rect.height);
+        }
+
+        function makeStructureMapClickable(el) {
+            if (!el) return;
+            el.style.cursor = 'pointer';
+            el.addEventListener('mousemove', (ev) => {
+                const name = regionAtPointer(el, ev);
+                el.title = name ? `${name} (click to select)` : '';
+                el.style.cursor = name ? 'pointer' : 'default';
+            });
+            el.addEventListener('click', (ev) => {
+                const name = regionAtPointer(el, ev);
+                if (!name || name === lastStructureName) return;
+                if (structureCtrlRef) structureCtrlRef.setValue(name);
+                updateStructureView(name);
+            });
         }
 
         function drawRegionOnBrainMap(canvasId, brainMapIds, regionName) {
