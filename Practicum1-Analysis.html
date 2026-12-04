@@ -2477,16 +2477,46 @@
                 hovertemplate: '<b>%{y}</b><br>Gene: %{x}<br>Z-score: %{z:.2f}<extra></extra>'
             };
 
+            const margin = { l: 200, r: 50, t: 50, b: 100 };
+            const sq = squareAxes(genes.length, sortedRegions.length);
             const layout = {
                 ...PLOTLY_DARK_LAYOUT,
-                height: Math.max(600, sortedRegions.length * 8),
-                margin: { l: 200, r: 50, t: 50, b: 100 },
-                xaxis: { side: 'bottom', tickangle: 45 },
-                yaxis: { tickfont: { color: yticklabelColors } }
+                height: squareHeight('geneExpressionHeatmap', margin),
+                margin: margin,
+                xaxis: { side: 'bottom', tickangle: 45, ...sq.x },
+                yaxis: { tickfont: { color: yticklabelColors }, ...sq.y }
             };
 
             Plotly.newPlot('geneExpressionHeatmap', [trace], layout, PLOTLY_CONFIG);
+            document.getElementById('geneExpressionHeatmap')._squareMargin = margin;
         }
+
+        // ========== SQUARE MATRIX DISPLAYS ==========
+        // Matrices are drawn in a square plot area: the figure height is set from the container width,
+        // and the y axis is tied to the x axis (scaleanchor) so the area stays square at any width.
+        function squareHeight(divId, margin, fallbackWidth = 1000) {
+            const el = document.getElementById(divId);
+            const w = (el && el.clientWidth) || fallbackWidth;
+            return Math.round(Math.max(320, w - margin.l - margin.r) + margin.t + margin.b);
+        }
+        function squareAxes(nCols, nRows, xTowards = 'center', yTowards = 'middle') {
+            return {
+                x: { constrain: 'domain', constraintoward: xTowards },
+                y: { scaleanchor: 'x', scaleratio: nCols / Math.max(1, nRows), constrain: 'domain', constraintoward: yTowards }
+            };
+        }
+        let squareResizeTimer = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(squareResizeTimer);
+            squareResizeTimer = setTimeout(() => {
+                for (const id of ['geneExpressionHeatmap', 'dtiHeatmap', 'clustergramPlot']) {
+                    const el = document.getElementById(id);
+                    if (el && el.data && el._squareMargin && el.clientWidth) {
+                        Plotly.Plots.resize(el).then(() => Plotly.relayout(el, { height: squareHeight(id, el._squareMargin) }));
+                    }
+                }
+            }, 200);
+        });
 
         function buildDTIHeatmap() {
             const sortedRegions = [...metadata.dti_regions].sort((a, b) => {
@@ -2522,15 +2552,18 @@
                 hovertemplate: '<b>From:</b> %{y}<br><b>To:</b> %{x}<br><b>Connectivity:</b> %{z:.3f}<extra></extra>'
             };
 
+            const margin = { l: 200, r: 50, t: 50, b: 200 };
+            const sq = squareAxes(sortedRegions.length, sortedRegions.length);
             const layout = {
                 ...PLOTLY_DARK_LAYOUT,
-                height: Math.max(600, sortedRegions.length * 8),
-                margin: { l: 200, r: 50, t: 50, b: 200 },
-                xaxis: { side: 'bottom', tickangle: 45 },
-                yaxis: { tickfont: { color: yticklabelColors } }
+                height: squareHeight('dtiHeatmap', margin),
+                margin: margin,
+                xaxis: { side: 'bottom', tickangle: 45, ...sq.x },
+                yaxis: { tickfont: { color: yticklabelColors }, ...sq.y }
             };
 
             Plotly.newPlot('dtiHeatmap', [trace], layout, PLOTLY_CONFIG);
+            document.getElementById('dtiHeatmap')._squareMargin = margin;
         }
 
         // ========== DIMENSIONALITY REDUCTION ==========
@@ -3885,19 +3918,23 @@
                 showlegend: false
             };
 
-            // Sizing
-            const totalH = Math.max(400, Math.min(nRows * 14 + 80, 2400));
+            // Sizing: the heatmap occupies the same fraction (1 - dr) of the plot width and height,
+            // so a figure as tall as the plot area is wide gives a square heatmap
             const longestLabel = Math.max(...orderedRows.map(r => r.length));
             const marginR = Math.max(200, 7.5 * longestLabel + 80);
             const marginB = Math.max(100, nCols * 5);
+            const cgMargin = { l: 10, r: marginR, t: 10, b: Math.min(marginB, 200) };
 
             const plotDiv = document.getElementById('clustergramPlot');
             plotDiv.style.width = '';
+            const totalH = squareHeight('clustergramPlot', cgMargin);
+            // Keep the heatmap square, flush against the row dendrogram (left) and column dendrogram (top)
+            const cgSq = squareAxes(nCols, nRows, 'left', 'top');
 
             const layout = {
                 ...PLOTLY_DARK_LAYOUT,
                 height: totalH,
-                margin: { l: 10, r: marginR, t: 10, b: Math.min(marginB, 200) },
+                margin: cgMargin,
                 dragmode: 'zoom',
                 // Heatmap x-axis (columns) — bottom
                 xaxis: {
@@ -3908,7 +3945,9 @@
                     tickangle: 90,
                     tickfont: { size: Math.max(7, Math.min(10, 500 / nCols)), color: '#b0c4de' },
                     showgrid: false,
-                    zeroline: false
+                    zeroline: false,
+                    range: [-0.5, nCols - 0.5],   // fixed to the matrix edges (no padding from dendrogram markers)
+                    ...cgSq.x
                 },
                 // Heatmap y-axis (rows) — right side, reversed
                 yaxis: {
@@ -3920,9 +3959,10 @@
                         size: Math.max(7, Math.min(11, 700 / nRows)),
                         color: rowColors
                     },
-                    autorange: 'reversed',
+                    range: [nRows - 0.5, -0.5],   // reversed, fixed to the matrix edges
                     showgrid: false,
-                    zeroline: false
+                    zeroline: false,
+                    ...cgSq.y
                 },
                 // Row dendrogram x-axis (left, separate)
                 xaxis2: {
@@ -3946,6 +3986,7 @@
 
             // Traces: 0=heatmap, 1=rowDendroLines, 2=rowDendroMarkers, 3=colDendroLines, 4=colDendroMarkers
             Plotly.newPlot('clustergramPlot', [heatTrace, rowDendroTrace, rowDendroMarkers, colDendroTrace, colDendroMarkers], layout, PLOTLY_CONFIG);
+            plotDiv._squareMargin = cgMargin;
 
             // Setup autocomplete for distance inputs
             setupCgAutocomplete('cgDistInput1', 'cgDistAC1');
