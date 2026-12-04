@@ -200,6 +200,14 @@
         .added-gene-chip .chip-x { margin-left: 6px; color: #f0a07a; font-weight: bold; }
         .add-gene-help { color: #7a9ab5; font-size: 12px; margin: 8px 0 0; }
         .gene-quality { color: #8aacc8; font-size: 13px; margin: 0 0 10px; }
+        .map-hover-tip { position: fixed; z-index: 10000; display: none; pointer-events: none; max-width: 320px;
+            background: rgba(15, 30, 48, 0.96); color: #e8eef5; border: 1px solid rgba(7,121,190,0.7); border-radius: 6px;
+            padding: 7px 10px; font-size: 12.5px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+        .map-hover-tip .tip-name { font-weight: 700; font-size: 13.5px; color: #ffffff; }
+        .map-hover-tip .tip-val { margin-top: 2px; }
+        .map-hover-tip .tip-unit { color: #8aacc8; font-size: 11.5px; }
+        .map-hover-tip .tip-sub { color: #a9bfd6; font-size: 11.5px; }
+        .map-hover-tip .tip-note { color: #f0c77a; font-size: 11.5px; margin-top: 2px; }
         .add-gene-suggest-name { color: #8aacc8; font-size: 12px; }
         .provenance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
         .prov-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.55; color: #c9d6e3; }
@@ -1480,7 +1488,7 @@
                         <p><b>Size:</b> 43 &times; 43 course regions (19 regions not covered).</p>
                         <p><b>Limits:</b> tractography misses some real tracts and reports some false ones, so treat values as rankings; 11 pairs of course regions share an atlas region and use filled values (see <a href="Data/dti_connections_README.md" style="color:#0779be;">the DTI README</a>).</p></div>
                     <div class="prov-card"><h3>fMRI functions</h3>
-                        <p><b>What a value means:</b> the Neurosynth association-test z-score for a term (positive part), averaged in an 18-mm cube (9 averaged in a 9-mm cube around each Allen tissue sampletimes; 9 averaged in a 9-mm cube around each Allen tissue sampletimes; 9 voxels) around each Allen tissue sample and then over the samples in each region; larger = activation there is more specifically reported for that term. 0 = no specific association.</p>
+                        <p><b>What a value means:</b> the Neurosynth association-test z-score for a term (positive part), averaged in an 18-mm cube (9 &times; 9 &times; 9 voxels) around each Allen tissue sample and then over the samples in each region; larger = activation there is more specifically reported for that term. 0 = no specific association.</p>
                         <p><b>Source:</b> Neurosynth automated meta-analysis of published fMRI studies (Yarkoni et al., 2011); 72&ndash;2,744 studies per term (shown in the fMRI Explorer).</p>
                         <p><b>Size:</b> 50 terms &times; all 62 course regions (20 terms added in December 2026).</p>
                         <p><b>Limits:</b> Neurosynth extracts coordinates and terms automatically and its database is no longer updated; terms with fewer studies give noisier maps; compare regions within a term rather than across terms (see <a href="Data/fmri_functions_README.md" style="color:#0779be;">the fMRI README</a>).</p></div>
@@ -4295,6 +4303,8 @@
             Plotly.newPlot('geneBarPlot', [trace2], layout2, PLOTLY_CONFIG);
 
             if (isAdded) drawGeneOnBrainMap('geneBrainMap', geneName);
+            attachMapHover(document.getElementById('geneBrainImg'), geneHoverInfo(geneName));
+            attachMapHover(document.getElementById('geneBrainMap'), geneHoverInfo(geneName));
             // Draw canvas fallback in case PNG is missing
             const geneImg = document.getElementById('geneBrainImg');
             if (geneImg) {
@@ -4376,6 +4386,8 @@
             Plotly.newPlot('dtiHistogram', [trace1], layout1, PLOTLY_CONFIG);
             Plotly.newPlot('dtiBarPlot', [trace2], layout2, PLOTLY_CONFIG);
 
+            attachMapHover(document.getElementById('dtiBrainImg'), dtiHoverInfo(targetRegion));
+            attachMapHover(document.getElementById('dtiBrainMap'), dtiHoverInfo(targetRegion));
             // Draw canvas fallback in case PNG is missing
             const dtiImg = document.getElementById('dtiBrainImg');
             if (dtiImg) {
@@ -4458,6 +4470,8 @@
             Plotly.newPlot('fmriHistogram', [trace1], layout1, PLOTLY_CONFIG);
             Plotly.newPlot('fmriBarPlot', [trace2], layout2, PLOTLY_CONFIG);
 
+            attachMapHover(document.getElementById('fmriBrainImg'), fmriHoverInfo(funcName));
+            attachMapHover(document.getElementById('fmriBrainMap'), fmriHoverInfo(funcName));
             // Draw canvas fallback in case PNG is missing
             const fmriImg = document.getElementById('fmriBrainImg');
             if (fmriImg) {
@@ -4855,9 +4869,6 @@
         }
 
         // ========== CLICK-TO-SELECT ON THE STRUCTURE MAP ==========
-        // The pictures in Data/area-selection (959 x 346) contain the labelled brain map scaled by 0.45
-        // and offset by (16, 45) px below a title; the canvas fallback uses map coordinates directly.
-        const AREA_IMG = { width: 959, scale: 0.45, offsetX: 16, offsetY: 45 };
         let structureCtrlRef = null;
         let courseRegionNames = null;
 
@@ -4886,31 +4897,130 @@
             return hit;
         }
 
-        // Map pointer position on the picture (img) or canvas to a course region name
+        // ========== HOVER INFORMATION ON BRAIN MAPS ==========
+        // Where the labelled brain map sits inside each kind of picture: map pixel (x, y) appears at
+        // (offsetX + scale * x, offsetY + scale * y) in a picture refHeight pixels tall.
+        const MAP_PICTURE_LAYOUT = {
+            'area-selection': { refHeight: 346, scale: 0.45, offsetX: 16, offsetY: 45 },
+            'gene-maps': { refHeight: 816, scale: 1.162, offsetX: 41, offsetY: 40 },
+            'fmri-maps': { refHeight: 816, scale: 1.162, offsetX: 41, offsetY: 40 },
+            'dti-maps': { refHeight: 983, scale: 1.36, offsetX: 31, offsetY: 92 }
+        };
+
+        function mapTooltipEl() {
+            let tip = document.getElementById('mapHoverTip');
+            if (!tip) {
+                tip = document.createElement('div');
+                tip.id = 'mapHoverTip';
+                tip.className = 'map-hover-tip';
+                document.body.appendChild(tip);
+            }
+            return tip;
+        }
+        function hideMapTooltip() { const tip = document.getElementById('mapHoverTip'); if (tip) tip.style.display = 'none'; }
+        function showMapTooltip(html, ev) {
+            const tip = mapTooltipEl();
+            tip.innerHTML = html;
+            tip.style.display = 'block';
+            const pad = 14, w = tip.offsetWidth, h = tip.offsetHeight;
+            let x = ev.clientX + pad, y = ev.clientY + pad;
+            if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+            if (y + h > window.innerHeight - 8) y = ev.clientY - h - pad;
+            tip.style.left = x + 'px';
+            tip.style.top = y + 'px';
+        }
+
+        // Region under the pointer for a map picture (img, layout taken from its folder) or a map canvas
         function regionAtPointer(el, ev) {
             const rect = el.getBoundingClientRect();
             if (!rect.width || !rect.height) return null;
             if (el.tagName === 'IMG') {
                 if (!el.naturalWidth) return null;
-                const k = el.naturalWidth / AREA_IMG.width;           // in case the pictures are re-rendered at another size
+                const folder = Object.keys(MAP_PICTURE_LAYOUT).find(f => decodeURIComponent(el.src).includes('/' + f + '/'));
+                if (!folder) return null;
+                const L = MAP_PICTURE_LAYOUT[folder];
+                const k = el.naturalHeight / L.refHeight;        // pictures in a folder share a height; widths vary with the colour bar
                 const px = (ev.clientX - rect.left) * el.naturalWidth / rect.width / k;
                 const py = (ev.clientY - rect.top) * el.naturalHeight / rect.height / k;
-                return regionAtMapPixel((px - AREA_IMG.offsetX) / AREA_IMG.scale, (py - AREA_IMG.offsetY) / AREA_IMG.scale);
+                return regionAtMapPixel((px - L.offsetX) / L.scale, (py - L.offsetY) / L.scale);
             }
             return regionAtMapPixel((ev.clientX - rect.left) * el.width / rect.width, (ev.clientY - rect.top) * el.height / rect.height);
         }
 
-        function makeStructureMapClickable(el) {
-            if (!el) return;
-            el.style.cursor = 'pointer';
+        const fmtVal = (v, d = 2) => (v === undefined || v === null || isNaN(v)) ? 'n/a' : Number(v).toFixed(d);
+        function rankOf(values, v) { return 1 + values.filter(x => x > v).length; }
+
+        // infoFn(regionName) -> extra HTML lines (the region name is always shown)
+        function attachMapHover(el, infoFn, opts = {}) {
+            if (!el || el._hoverAttached) return;
+            el._hoverAttached = true;
             el.addEventListener('mousemove', (ev) => {
                 const name = regionAtPointer(el, ev);
-                el.title = name ? `${name} (click to select)` : '';
-                el.style.cursor = name ? 'pointer' : 'default';
+                if (!name) { hideMapTooltip(); el.style.cursor = 'default'; return; }
+                el.style.cursor = opts.clickable ? 'pointer' : 'crosshair';
+                let extra = '';
+                try { extra = infoFn ? infoFn(name) : ''; } catch (err) { extra = ''; }
+                showMapTooltip(`<div class="tip-name">${escapeHtml(name)}</div>${extra}`, ev);
             });
+            el.addEventListener('mouseleave', hideMapTooltip);
+        }
+
+        function regionMetaLine(name) {
+            const r = metadata.region_metadata.find(x => x.Name === name);
+            if (!r) return '';
+            const parts = [];
+            if (r.top_level_structure_name && r.top_level_structure_name !== name) parts.push(escapeHtml(r.top_level_structure_name));
+            if (r.n_allen_samples !== undefined) parts.push(`${r.n_allen_samples} Allen samples`);
+            return parts.length ? `<div class="tip-sub">${parts.join(' &middot; ')}</div>` : '';
+        }
+
+        function structureHoverInfo(name) {
+            const avail = [];
+            if (metadata.dti_regions.includes(name)) avail.push('DTI'); 
+            if (fmriData.some(r => r.Row === name)) avail.push('fMRI');
+            return regionMetaLine(name) + `<div class="tip-sub">Data: genes${avail.length ? ', ' + avail.join(', ') : ''}</div>` +
+                (name === lastStructureName ? '<div class="tip-note">selected</div>' : '<div class="tip-note">click to select</div>');
+        }
+
+        function geneHoverInfo(gene) {
+            return (name) => {
+                const row = geneExpressionData.find(r => r.Name === name);
+                if (!row || row[gene] === undefined) return '<div class="tip-sub">no value</div>';
+                const v = row[gene], all = geneExpressionData.map(r => r[gene]);
+                return `<div class="tip-val">${escapeHtml(gene)}: <b>${fmtVal(v)}</b> <span class="tip-unit">z (six-donor mean)</span></div>` +
+                       `<div class="tip-sub">rank ${rankOf(all, v)} of ${all.length} regions</div>` + regionMetaLine(name);
+            };
+        }
+
+        function dtiHoverInfo(target) {
+            return (name) => {
+                if (name === target) return '<div class="tip-note">selected seed region</div>';
+                const row = dtiData.find(r => r.Row === name);
+                if (!row || row[target] === undefined) return `<div class="tip-sub">no DTI data for this region</div>`;
+                const v = row[target] || 0;
+                const all = dtiData.filter(r => r.Row !== target).map(r => r[target] || 0);
+                return `<div class="tip-val">Connectivity with ${escapeHtml(target)}: <b>${fmtVal(v)}</b></div>` +
+                       `<div class="tip-sub">rank ${rankOf(all, v)} of ${all.length} regions${v === 0 ? ' &middot; no connection found' : ''}</div>`;
+            };
+        }
+
+        function fmriHoverInfo(func) {
+            return (name) => {
+                const row = fmriData.find(r => r.Row === name);
+                if (!row || row[func] === undefined) return '<div class="tip-sub">no fMRI data for this region</div>';
+                const v = row[func] || 0, all = fmriData.map(r => r[func] || 0);
+                return `<div class="tip-val">${escapeHtml(func)}: <b>${fmtVal(v)}</b> <span class="tip-unit">Neurosynth association (mean z)</span></div>` +
+                       `<div class="tip-sub">rank ${rankOf(all, v)} of ${all.length} regions${v === 0 ? ' &middot; no specific association' : ''}</div>`;
+            };
+        }
+
+        function makeStructureMapClickable(el) {
+            if (!el) return;
+            attachMapHover(el, structureHoverInfo, { clickable: true });
             el.addEventListener('click', (ev) => {
                 const name = regionAtPointer(el, ev);
                 if (!name || name === lastStructureName) return;
+                hideMapTooltip();
                 if (structureCtrlRef) structureCtrlRef.setValue(name);
                 updateStructureView(name);
             });

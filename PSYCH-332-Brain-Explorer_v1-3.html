@@ -746,7 +746,13 @@
     .avail { display: inline-block; font-size: 0.8em; padding: 0 6px; margin-left: 4px; border-radius: 8px; }
     .avail-yes { background: rgba(46,204,113,0.15); color: #7be0a6; }
     .avail-no { background: rgba(231,76,60,0.15); color: #f19a90; }
-    .region-thumb { width: 100%; margin-top: 8px; border-radius: 6px; background: #fff; }
+    .region-thumb { width: 100%; margin-top: 8px; border-radius: 6px; background: #fff; cursor: crosshair; }
+    .map-hover-tip { position: fixed; z-index: 10000; display: none; pointer-events: none; max-width: 300px;
+      background: rgba(15, 30, 48, 0.96); color: #e8eef5; border: 1px solid rgba(7,121,190,0.7); border-radius: 6px;
+      padding: 7px 10px; font-size: 12.5px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+    .map-hover-tip .tip-name { font-weight: 700; font-size: 13.5px; color: #ffffff; }
+    .map-hover-tip .tip-sub { color: #a9bfd6; font-size: 11.5px; }
+    .map-hover-tip .tip-note { color: #f0c77a; font-size: 11.5px; margin-top: 2px; }
     .slot-data-note { margin: 8px 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.45; background: rgba(230,160,40,0.12); border: 1px solid rgba(230,160,40,0.45); color: #f0d9a8; }
     .slot-input.filled[data-slottype="gene"] {
       border-color: rgba(155, 89, 182, 0.6);
@@ -3679,6 +3685,62 @@ if ('serviceWorker' in navigator) {
     .then(reg => console.log('Service Worker registered:', reg.scope))
     .catch(err => console.log('Service Worker registration failed:', err));
 }
+
+// ===== Hover labels on the course-map thumbnails (Data/area-selection pictures) =====
+// The pictures (959 x 346) show the labelled brain map scaled by 0.45 and offset by (16, 45) px;
+// Data/region_pixel_lookup.json gives the course region under each map pixel.
+(function () {
+  const LAYOUT = { refHeight: 346, scale: 0.45, offsetX: 16, offsetY: 45 };
+  let lookup = null, loading = null;
+  function load() {
+    if (lookup || loading) return loading;
+    loading = fetch('Data/region_pixel_lookup.json').then(r => r.ok ? r.json() : null).then(d => {
+      if (!d) return null;
+      const W = d.width, H = d.height, px = new Uint8Array(W * H);
+      d.rle_rows.forEach((row, y) => { let x = 0; for (let i = 0; i < row.length; i += 2) { px.fill(row[i], y * W + x, y * W + x + row[i + 1]); x += row[i + 1]; } });
+      lookup = { W, H, px, names: d.names };
+      return lookup;
+    }).catch(() => null);
+    return loading;
+  }
+  function regionAt(img, ev) {
+    if (!lookup || !img.naturalWidth) return null;
+    const rect = img.getBoundingClientRect(), k = img.naturalHeight / LAYOUT.refHeight;
+    const px = (ev.clientX - rect.left) * img.naturalWidth / rect.width / k;
+    const py = (ev.clientY - rect.top) * img.naturalHeight / rect.height / k;
+    let x = Math.round((px - LAYOUT.offsetX) / LAYOUT.scale), y = Math.round((py - LAYOUT.offsetY) / LAYOUT.scale);
+    const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= lookup.W || yy >= lookup.H) ? 0 : lookup.px[yy * lookup.W + xx];
+    let v = at(x, y);
+    for (let r = 1; !v && r <= 6; r++) for (let dy = -r; dy <= r && !v; dy++) for (let dx = -r; dx <= r && !v; dx++)
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === r) v = at(x + dx, y + dy);
+    return v ? lookup.names[v - 1] : null;
+  }
+  function tip() {
+    let el = document.getElementById('mapHoverTip');
+    if (!el) { el = document.createElement('div'); el.id = 'mapHoverTip'; el.className = 'map-hover-tip'; document.body.appendChild(el); }
+    return el;
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  document.addEventListener('mousemove', (ev) => {
+    const img = ev.target && ev.target.classList && ev.target.classList.contains('region-thumb') ? ev.target : null;
+    const el = document.getElementById('mapHoverTip');
+    if (!img) { if (el) el.style.display = 'none'; return; }
+    if (!lookup) { load(); return; }
+    const name = regionAt(img, ev);
+    if (!name) { if (el) el.style.display = 'none'; return; }
+    const own = decodeURIComponent(img.src).includes('/' + name + '.png');
+    const data = ['genes'].concat(COURSE_DTI_REGIONS.has(name) ? ['DTI'] : [], COURSE_FMRI_REGIONS.has(name) ? ['fMRI'] : []);
+    const t = tip();
+    t.innerHTML = `<div class="tip-name">${esc(name)}</div><div class="tip-sub">Data: ${data.join(', ')}</div>` + (own ? '<div class="tip-note">this card\'s region (highlighted)</div>' : '');
+    t.style.display = 'block';
+    const pad = 14, w = t.offsetWidth, h = t.offsetHeight;
+    let x = ev.clientX + pad, y = ev.clientY + pad;
+    if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+    if (y + h > window.innerHeight - 8) y = ev.clientY - h - pad;
+    t.style.left = x + 'px'; t.style.top = y + 'px';
+  });
+  document.addEventListener('mouseover', (ev) => { if (ev.target && ev.target.classList && ev.target.classList.contains('region-thumb')) load(); });
+})();
 </script>
 <script src="analytics.js" defer></script>
 </body>
