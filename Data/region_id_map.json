@@ -312,7 +312,7 @@
     "subgroup": "Basal Ganglia"
   },
   "90": {
-    "name": "glabus pallidus, external segment",
+    "name": "globus pallidus, external segment",
     "abbreviation": "GPe",
     "group": "Basal Ganglia",
     "subgroup": "Basal Ganglia"
@@ -558,7 +558,7 @@
     "subgroup": "Brainstem"
   },
   "195": {
-    "name": "dorsal lateral geneiculate nucleus",
+    "name": "dorsal lateral geniculate nucleus",
     "abbreviation": "LGd",
     "group": "Thalamus and Hypothalamus",
     "subgroup": "Thalamus"
@@ -672,7 +672,7 @@
     "subgroup": ""
   },
   "43": {
-    "name": "lingular gyrus",
+    "name": "lingual gyrus",
     "abbreviation": "LiG",
     "group": "Occipital Lobe",
     "subgroup": "Occipital Lobe"

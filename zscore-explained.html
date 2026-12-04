@@ -527,7 +527,7 @@
       <div class="section-label">Overview</div>
       <h2>What Is Z-Score Normalization?</h2>
       <p>Z-score normalization (also called standardization) is a preprocessing step that transforms each variable so that it has a <strong>mean of 0</strong> and a <strong>standard deviation of 1</strong>. For every value in the dataset, you subtract the variable's mean and divide by its standard deviation. The result is a dimensionless number &mdash; the z-score &mdash; that tells you how many standard deviations that value is above or below the mean.</p>
-      <p>This transformation is essential when your data contains variables measured on different scales. In brain data, gene expression values might range from 0 to 50,000, structural connectivity strengths from 0 to 1, and fMRI activation z-statistics from &minus;5 to +5. Without normalization, any multi-variable analysis (PCA, clustering, UMAP) would be dominated by whichever variable has the largest numerical range, regardless of its biological importance.</p>
+      <p>This transformation is essential when your data contains variables measured on different scales. In this course&rsquo;s data, the gene expression values run from about &minus;3.7 to +4.5 (they are already z-scores across tissue samples, but not across the 62 regions), the structural connectivity (log streamline density) from 0 to about 12, and the fMRI function scores (Neurosynth association z) from 0 to about 10; in raw microarray or imaging data the ranges can differ by orders of magnitude. Without normalization, any multi-variable analysis (PCA, clustering, UMAP) would be dominated by whichever variable has the largest numerical range, regardless of its biological importance.</p>
 
       <div class="formula-box">
         <div class="formula">
@@ -563,25 +563,26 @@
             <td>Hippocampus</td>
             <td class="val-high">45,000</td>
             <td class="val-high">7.5</td>
-            <td class="val-high">+1.8</td>
-            <td class="val-high">+1.6</td>
+            <td class="val-high">+1.26</td>
+            <td class="val-high">+1.22</td>
           </tr>
           <tr>
             <td>V1 (visual cortex)</td>
             <td class="val-avg">25,000</td>
             <td class="val-avg">5.0</td>
-            <td class="val-avg">+0.0</td>
-            <td class="val-avg">+0.0</td>
+            <td class="val-avg">&minus;0.07</td>
+            <td class="val-avg">0.00</td>
           </tr>
           <tr>
             <td>Thalamus</td>
             <td class="val-low">8,000</td>
             <td class="val-low">2.5</td>
-            <td class="val-low">&minus;1.5</td>
-            <td class="val-low">&minus;1.6</td>
+            <td class="val-low">&minus;1.19</td>
+            <td class="val-low">&minus;1.22</td>
           </tr>
         </tbody>
       </table>
+      <p style="font-size:0.9em;color:#8aacc8;">z-scores computed with the population standard deviation of the three regions (Gene A: mean 26,000, SD 15,122; Gene B: mean 5.0, SD 2.04). With only three values, no z-score can exceed &plusmn;1.41 (&radic;2).</p>
       <p>After z-scoring, both genes contribute equally to distance calculations. The hippocampus and thalamus are now recognized as being far apart on both variables, while V1 sits near the average on both. Without normalization, the Euclidean distance would be dominated by the 37,000-unit gap in Gene A, and the biologically meaningful 5-unit difference in Gene B would be invisible.</p>
 
       <h3>Enabling cross-variable comparisons</h3>
@@ -598,7 +599,7 @@
         <li><strong>Compute the mean.</strong> For each variable, calculate the average value across all brain regions. This is the <em>&mu;</em> in the formula.</li>
         <li><strong>Compute the standard deviation.</strong> For each variable, calculate how spread out the values are. This is the <em>&sigma;</em> in the formula. A large standard deviation means the variable varies widely across brain regions; a small one means it is relatively uniform.</li>
         <li><strong>Subtract the mean and divide by the standard deviation.</strong> For each value, apply the formula: z = (x &minus; &mu;) / &sigma;. After this transformation, each variable has a mean of exactly 0 and a standard deviation of exactly 1.</li>
-        <li><strong>Interpret the z-scores.</strong> A z-score of 0 means the value is average for that variable. Positive z-scores indicate above-average values; negative z-scores indicate below-average values. The magnitude tells you how unusual the value is: z-scores beyond &plusmn;2 are in the top or bottom ~2.5% of the distribution.</li>
+        <li><strong>Interpret the z-scores.</strong> A z-score of 0 means the value is average for that variable. Positive z-scores indicate above-average values; negative z-scores indicate below-average values. The magnitude tells you how unusual the value is. <em>If</em> the variable is roughly normally distributed, z-scores beyond &plusmn;2 fall in the top or bottom ~2.3% of values; for skewed data (common for gene expression) that percentage can be quite different.</li>
       </ol>
     </div>
 
@@ -620,7 +621,7 @@
       </div>
 
       <div class="callout callout-warning">
-        <strong>Correlation-based methods may not require normalization.</strong> Correlation distance is inherently scale-invariant because it standardizes internally. If you are using correlation distance for clustering, z-scoring will not change the results. However, it does not hurt, and it makes the raw values easier to interpret in a heatmap.
+        <strong>Correlation-based methods may not require normalization.</strong> Correlation distance between two brain regions is unchanged if you rescale or shift each <em>region&rsquo;s</em> profile, because it standardizes each profile internally. But the course (like most analyses) z-scores each <em>gene</em> (column), which changes every region&rsquo;s profile &mdash; so column-wise z-scoring <strong>does</strong> change correlation distances between regions. It usually makes them more sensible, because no single high-range gene dominates the profile.
       </div>
 
       <div class="callout callout-warning">

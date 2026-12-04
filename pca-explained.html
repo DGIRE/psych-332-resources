@@ -529,9 +529,9 @@
     <div class="section">
       <div class="section-label">Overview</div>
       <h2>What Is PCA?</h2>
-      <p>Principal Component Analysis is a mathematical technique that takes a dataset with many variables &mdash; such as the expression levels of thousands of genes measured across dozens of brain regions &mdash; and identifies the directions along which the data varies the most. These directions are called <strong>principal components</strong> (PCs). The first principal component (PC1) captures the single largest axis of variation in the data, PC2 captures the second largest axis that is perpendicular to PC1, and so on.</p>
+      <p>Principal Component Analysis is a mathematical technique that takes a dataset with many variables &mdash; such as the expression levels of the 150 course genes measured across the 62 course brain regions (or thousands of genes in a full transcriptome) &mdash; and identifies the directions along which the data varies the most. These directions are called <strong>principal components</strong> (PCs). The first principal component (PC1) captures the single largest axis of variation in the data, PC2 captures the second largest axis that is perpendicular to PC1, and so on.</p>
       <p>PCA works by computing the <strong>covariance matrix</strong> of the data and then finding its <strong>eigenvectors</strong> and <strong>eigenvalues</strong>. Each eigenvector defines a principal component direction, and its corresponding eigenvalue tells you how much of the total variance in the data that component explains. PCA then rotates the coordinate system so that the new axes (the principal components) align with these directions of maximum variance.</p>
-      <p>The result is a new set of coordinates for each data point. Instead of being described by thousands of gene expression values, each brain region can now be described by its position along just the first few principal components &mdash; the ones that capture the most variance. This makes it possible to visualize high-dimensional data in two or three dimensions while retaining as much of the original information as possible.</p>
+      <p>The result is a new set of coordinates for each data point. Instead of being described by 150 gene expression values, each brain region can now be described by its position along just the first few principal components &mdash; the ones that capture the most variance. This makes it possible to visualize high-dimensional data in two or three dimensions while retaining as much of the original information as possible.</p>
     </div>
 
     <!-- ====== Key Concepts ====== -->
@@ -553,7 +553,7 @@
       <p>A <strong>biplot</strong> overlays the scores (data points) and the loadings (variable arrows) on the same plot. Each arrow represents an original variable, pointing in the direction of its loading. Brain regions that lie in the direction an arrow points tend to have high values for that variable. Biplots let you simultaneously see which brain regions group together and which original variables are responsible for that grouping.</p>
 
       <h3>Orthogonality</h3>
-      <p>Principal components are always <strong>orthogonal</strong> (perpendicular) to each other. This means they capture completely independent patterns of variation. The information in PC1 has zero overlap with the information in PC2. This is a mathematical guarantee that makes PCA components non-redundant &mdash; each component tells you something genuinely new about the structure of the data.</p>
+      <p>Principal components are always <strong>orthogonal</strong> (perpendicular) to each other. This means the scores on different components are <strong>uncorrelated</strong>: knowing a region&rsquo;s PC1 score tells you nothing <em>linear</em> about its PC2 score. (Uncorrelated is not quite the same as independent &mdash; non-linear relationships between components can remain &mdash; but for most purposes each component adds non-redundant information.)</p>
     </div>
 
     <!-- ====== PCA vs UMAP ====== -->
@@ -564,9 +564,9 @@
 
       <p><strong>PCA is linear.</strong> It can only find straight-line axes of variation. If the structure of your data lies along curved surfaces or complex manifolds in high-dimensional space, PCA will miss it or distort it. UMAP can capture nonlinear relationships because it works by preserving local neighborhood structure rather than global linear axes.</p>
 
-      <p><strong>PCA is deterministic.</strong> Given the same data, PCA always produces the same result. There are no random seeds, no stochastic optimization, and no hyperparameters to tune. This makes PCA results perfectly reproducible and removes the need for stability checks across multiple runs.</p>
+      <p><strong>PCA is deterministic.</strong> Given the same data, PCA always produces the same result. There are no random seeds, no stochastic optimization, and no hyperparameters to tune. This makes PCA results perfectly reproducible from run to run. It does not make them immune to the data: adding or removing a few brain regions, or one outlier, can still rotate the components and change the loadings, so stability checks on the <em>data</em> (for example, leaving out one region at a time) are still worthwhile.</p>
 
-      <p><strong>PCA preserves global structure quantitatively.</strong> Distances and angles in a PCA plot have precise mathematical meanings tied to variance and correlation. UMAP preserves local neighborhoods well but distorts global distances. If you need to make quantitative statements about how different two brain regions are, PCA is the better choice.</p>
+      <p><strong>PCA preserves global structure quantitatively.</strong> Distances in a PCA plot are true (Euclidean) distances <em>within the plotted components</em>. UMAP preserves local neighborhoods well but distorts global distances. PCA is therefore the better choice for statements about how different two brain regions are &mdash; with one caveat: a 2-D plot shows only the variance captured by PC1 and PC2, so two regions can look close while differing along higher components. Check the variance explained before comparing distances.</p>
 
       <p><strong>PCA components are interpretable.</strong> You can inspect the loadings to understand exactly what biological variables drive each axis. UMAP dimensions have no such interpretable meaning &mdash; the x and y axes are arbitrary embedding coordinates.</p>
 
@@ -685,11 +685,11 @@
         <li><strong>Drag a point far away from the cluster.</strong> Watch how the principal component axis rotates to accommodate the outlier. This demonstrates why PCA is sensitive to outliers &mdash; a single extreme value can shift the direction of maximum variance.</li>
         <li><strong>Create a tight circular cluster.</strong> Drag all points into a roughly circular arrangement. Notice that PC1 and PC2 now explain similar amounts of variance, and the component directions become somewhat arbitrary. This shows that PCA is most useful when data has a clear directional spread.</li>
         <li><strong>Stretch the data into an elongated ellipse.</strong> Arrange points in a long, narrow shape. PC1 will align with the long axis, capturing most of the variance, while PC2 captures the small amount of perpendicular spread. This is the ideal case for PCA &mdash; most information can be represented along a single axis.</li>
-        <li><strong>Explore the 3D example.</strong> Switch to 3D mode and rotate the view. Observe how PCA finds a 2D plane that captures the most variance. Think about how this relates to your brain data analysis: you have thousands of gene expression dimensions being reduced to just two principal components.</li>
+        <li><strong>Explore the 3D example.</strong> Switch to 3D mode and rotate the view. Observe how PCA finds a 2D plane that captures the most variance. Think about how this relates to your brain data analysis: you have 150 gene expression dimensions (more if you add genes) (or 43 DTI connections, or 50 fMRI functions) being reduced to just two principal components.</li>
       </ol>
 
       <div class="callout callout-info">
-        <strong>Connection to your practicum:</strong> When you see brain regions spread along PC1 in your analysis, the same principle is at work &mdash; PC1 has found the single direction in gene expression space along which brain regions differ the most. The Setosa tool lets you see this process with 2&ndash;3 variables; your practicum data applies the same math to thousands.
+        <strong>Connection to your practicum:</strong> When you see brain regions spread along PC1 in your analysis, the same principle is at work &mdash; PC1 has found the single direction in gene expression space along which brain regions differ the most. The Setosa tool lets you see this process with 2&ndash;3 variables; your practicum data applies the same math to 30&ndash;105 variables.
       </div>
     </div>
 

@@ -766,7 +766,7 @@
       <ol>
         <li><strong>Section 1 &mdash; Brain Area Report:</strong> Anatomy, receptor gene expression, and cognitive function of a chosen brain region.</li>
         <li><strong>Section 2 &mdash; fMRI Function Report:</strong> A Neurosynth keyword function&rsquo;s brain-wide representation and its connection to transcriptomic and connectomic data.</li>
-        <li><strong>Section 3 &mdash; Receptor Report:</strong> A specific receptor&rsquo;s structure, brain-wide expression, and relationship to fMRI functions.</li>
+        <li><strong>Section 3 &mdash; Receptor or Ion-Channel Report:</strong> A specific receptor or ion channel&rsquo;s structure, brain-wide expression, and relationship to fMRI functions.</li>
       </ol>
       <p>Each subsection requires <strong>one figure with a detailed caption</strong> and a written analysis that incorporates both the course datasets (gene expression, DTI, fMRI) and outside scientific literature.</p>
     </div>
@@ -849,16 +849,16 @@
       <h3>Section 1: Brain Area Report</h3>
       <p>You pick one brain region and write three subsections about its anatomy, gene expression, and cognitive role.</p>
 
-      <button class="accordion-toggle" onclick="toggleAccordion(this)"><span class="arrow">&#9654;</span> Subsection 1 &mdash; Anatomy &amp; DSI Connectivity</button>
+      <button class="accordion-toggle" onclick="toggleAccordion(this)"><span class="arrow">&#9654;</span> Subsection 1 &mdash; Anatomy &amp; DTI Connectivity</button>
       <div class="accordion-content">
-        <p>Introduce your brain area and use the DSI connectivity data to explore its anatomical connections.</p>
+        <p>Introduce your brain area and use the DTI (diffusion MRI tractography) connectivity data to explore its anatomical connections.</p>
         <ul>
-          <li>What other brain regions is it structurally connected to? Use the DTI/DSI visualizations to show this.</li>
+          <li>What other brain regions is it structurally connected to? Use the DTI visualizations to show this.</li>
           <li>How is the region defined anatomically? What cell types does it contain?</li>
           <li>How can this area vary across individuals?</li>
           <li>What are the implications of its connections for its function?</li>
         </ul>
-        <div class="tip"><strong>Strong approach:</strong> Pair a brain map showing the region (from the analysis page) with a published DSI or DTI image showing its white matter tracts, then discuss how those connections support cognition.</div>
+        <div class="tip"><strong>Strong approach:</strong> Pair a brain map showing the region (from the analysis page) with a published tractography (DTI or DSI) image showing its white matter tracts, then discuss how those connections support cognition.</div>
       </div>
 
       <button class="accordion-toggle" onclick="toggleAccordion(this)"><span class="arrow">&#9654;</span> Subsection 2 &mdash; Receptor Gene Expression</button>
@@ -892,7 +892,7 @@
       <div class="accordion-content">
         <p>Describe the function, how it is used in daily life, and how it is measured with fMRI.</p>
         <ul>
-          <li>Look up your keyword on neurosynth.org to find how many studies contribute to the map.</li>
+          <li>Note how many studies contribute to your term&rsquo;s map: the fMRI Explorer on the Data Analysis page shows the count (it comes from neurosynth.org). (The site still works but is in minimal maintenance; if it is down, use <a href="https://neuroquery.org" target="_blank" rel="noopener" style="color:#0779be">NeuroQuery</a> or <a href="https://compose.neurosynth.org" target="_blank" rel="noopener" style="color:#0779be">Neurosynth Compose</a>.)</li>
           <li>Explain how fMRI works at a conceptual level (BOLD signal, hemodynamic response).</li>
           <li>What types of experimental tasks are used to study this function in the scanner?</li>
           <li>What are limitations of the Neurosynth dataset for this function?</li>
@@ -921,7 +921,7 @@
       </div>
 
       <!-- Section 3 -->
-      <h3 style="margin-top:24px">Section 3: Receptor Report</h3>
+      <h3 style="margin-top:24px">Section 3: Receptor or Ion-Channel Report</h3>
       <p>You pick one receptor gene and investigate its biology, brain-wide expression, and relationship to fMRI functions.</p>
 
       <button class="accordion-toggle" onclick="toggleAccordion(this)"><span class="arrow">&#9654;</span> Subsection 1 &mdash; Describe the Receptor</button>
@@ -929,7 +929,8 @@
         <ul>
           <li>What is the receptor&rsquo;s molecular structure and how was it determined?</li>
           <li>What gene family does it belong to? How ancient and conserved is that family?</li>
-          <li>Which neurotransmitter activates it? Are there known drugs that interact with it?</li>
+          <li>What opens or activates it &mdash; a neurotransmitter (for a receptor) or voltage, calcium or another signal (for an ion channel)? Are there known drugs that interact with it?</li>
+          <li>Check that your gene is a neural receptor or channel: a few genes in the course data are expressed mainly outside the brain (e.g. SCN5A, heart; CHRNA1, muscle) or are non-coding transcripts (KCNQ1OT1, KCNQ1DN). The Gene Explorer flags these.</li>
           <li>What behavioral or perceptual effects come from modulating it?</li>
         </ul>
       </div>
@@ -959,7 +960,7 @@
       <h2><span class="sec-icon">&#9997;&#65039;</span> Writing Best Practices</h2>
       <h3>Scientific Writing Style</h3>
       <ul>
-        <li><strong>Be specific, not vague.</strong> Instead of &ldquo;this gene is important,&rdquo; say &ldquo;CACNA1E is highly expressed in the amygdala (expression score: 0.88), where it contributes to calcium channel function and efficient synaptic transmission.&rdquo;</li>
+        <li><strong>Be specific, not vague.</strong> Instead of &ldquo;this gene is important,&rdquo; say &ldquo;CACNA1E is highly expressed in the amygdala (expression score: 0.64, the second-highest of the 62 regions), where it contributes to calcium channel function and efficient synaptic transmission.&rdquo;</li>
         <li><strong>Use data as evidence.</strong> Every claim should reference either a course dataset visualization or a published source.</li>
         <li><strong>Cite as you go.</strong> Use in-text citations in (Author, Year) format. Don&rsquo;t save all citations for the end.</li>
         <li><strong>Stay in the third person</strong> for scientific claims: &ldquo;The amygdala is implicated in&hellip;&rdquo; rather than &ldquo;I think the amygdala does&hellip;&rdquo; (first person is fine in the Statement of Work).</li>
@@ -974,7 +975,7 @@
 
       <h3>Common Pitfalls to Avoid</h3>
       <ul>
-        <li>Don&rsquo;t just describe the figure&mdash;<strong>interpret</strong> it. &ldquo;The bar chart shows high expression&rdquo; is description; &ldquo;High SCN5A expression in the amygdala may underlie its role in fear and anxiety response via sodium channel modulation&rdquo; is interpretation.</li>
+        <li>Don&rsquo;t just describe the figure&mdash;<strong>interpret</strong> it. &ldquo;The bar chart shows high expression&rdquo; is description; &ldquo;High HTR2C expression in the nucleus accumbens may help explain why drugs acting on 5-HT2C receptors alter reward-related behavior&rdquo; is interpretation.</li>
         <li>Don&rsquo;t ignore limitations. Especially in the cross-data sections (Section 2 Sub 3, Section 3 Sub 3), acknowledge where datasets don&rsquo;t align and explain why.</li>
         <li>Don&rsquo;t forget to label figure panels (A, B, C) and reference them in the caption.</li>
         <li>Don&rsquo;t recycle the same outside source for every claim&mdash;use a variety of references.</li>
@@ -990,7 +991,7 @@
         <li>Every figure has a descriptive caption that references each panel by letter</li>
         <li>Course data visualizations (gene expression, DTI, fMRI maps) are incorporated into figures</li>
         <li>Outside scientific literature is cited in (Author, Year) format throughout</li>
-        <li>Section 1 uses DSI/DTI data for anatomy, Allen data for gene expression, and Neurosynth for function</li>
+        <li>Section 1 uses DTI connectivity data for anatomy, Allen data for gene expression, and Neurosynth for function</li>
         <li>Section 2 includes a Neurosynth function map and attempts to connect to transcriptomics and connectomics</li>
         <li>Section 3 describes the receptor, maps its expression, and connects it to fMRI function data</li>
         <li>Limitations of combining data sources are discussed where appropriate</li>
@@ -1820,7 +1821,7 @@
             <li>For the transcriptomic cross-analysis (Subsection 3), check whether high-activation regions share similar receptor expression profiles. This is where <strong>${gene || '[gene]'}</strong> could be a connecting thread.</li>
           </ul>
 
-          <h3>Section 3: Receptor Report &mdash; ${gene || '[no gene selected]'}</h3>
+          <h3>Section 3: Receptor or Ion-Channel Report &mdash; ${gene || '[no gene selected]'}</h3>
           <p>For your receptor, consider these research angles:</p>
           <ul>${geneHints.map(h => `<li>${h}</li>`).join('')}</ul>
           ${receptorTips.map(t => `<div class="tip"><strong>Receptor tip:</strong> ${t}</div>`).join('')}

@@ -1,7 +1,8 @@
 // Service Worker for PSYCH 332 - Offline Access
 // Cache-first strategy for HTML/CSS/JSON, Network-first for external resources
 
-const CACHE_NAME = 'psych332-v1';
+// Bump this name whenever cached pages or data change, so returning visitors get the new versions.
+const CACHE_NAME = 'psych332-v3';
 const URLS_TO_CACHE = [
   '/',
   '/index.html',
@@ -31,6 +32,7 @@ const URLS_TO_CACHE = [
 
 // Install event: Cache all specified resources
 self.addEventListener('install', (event) => {
+  self.skipWaiting(); // activate the new version without waiting for every tab to close
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then((cache) => {
@@ -44,6 +46,7 @@ self.addEventListener('install', (event) => {
 
 // Activate event: Clean up old caches
 self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
@@ -63,34 +66,23 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Cache-first strategy for HTML, CSS, and JSON (local resources)
+  // Network-first strategy for HTML, CSS, and JSON (local resources): always try to get the
+  // current version, fall back to the cached copy (then the offline page) when offline.
   if (request.destination === 'document' || request.destination === 'style' ||
       url.pathname.endsWith('.html') || url.pathname.endsWith('.css') ||
       url.pathname.endsWith('.json')) {
     event.respondWith(
-      caches.match(request)
+      fetch(request)
         .then((response) => {
-          if (response) {
-            return response;
+          if (response && response.status === 200 && response.type !== 'error') {
+            const responseToCache = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseToCache));
           }
-          return fetch(request)
-            .then((response) => {
-              if (!response || response.status !== 200 || response.type === 'error') {
-                return response;
-              }
-              const responseToCache = response.clone();
-              caches.open(CACHE_NAME).then((cache) => {
-                cache.put(request, responseToCache);
-              });
-              return response;
-            });
+          return response;
         })
-        .catch(() => {
-          return caches.match('/offline.html')
-            .catch(() => {
-              return new Response('You are offline. Please check your connection.');
-            });
-        })
+        .catch(() => caches.match(request)
+          .then((cached) => cached || caches.match('/offline.html'))
+          .then((resp) => resp || new Response('You are offline. Please check your connection.')))
     );
   }
 

@@ -365,7 +365,7 @@
   },
   {
     "struct_abr_1": "GPe",
-    "anatomical_name": "glabus pallidus, external segment",
+    "anatomical_name": "globus pallidus, external segment",
     "greater_brain_region": "Basal Ganglia",
     "cortical_scale": 4,
     "struct_nums": 90.0
@@ -652,7 +652,7 @@
   },
   {
     "struct_abr_1": "LGd",
-    "anatomical_name": "dorsal lateral geneiculate nucleus",
+    "anatomical_name": "dorsal lateral geniculate nucleus",
     "greater_brain_region": "Thalamus and Hypothalamus",
     "cortical_scale": 3,
     "struct_nums": 195.0

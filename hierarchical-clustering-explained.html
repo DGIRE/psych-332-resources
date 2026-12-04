@@ -590,10 +590,12 @@
       <p>Measures how similarly two brain regions' profiles <strong>vary across variables</strong>, regardless of their absolute levels. Two regions could have very different mean gene expression but still have a correlation distance near zero if their expression rises and falls across genes in the same pattern. Correlation distance is often preferred in transcriptomic studies because it captures the <em>shape</em> of the expression profile rather than its overall level.</p>
 
       <h3>Cosine distance</h3>
-      <p>Related to correlation distance, cosine distance measures the angle between two data vectors. It ignores the magnitude of the vectors entirely and focuses on their direction. In practice, on z-score normalized data, correlation distance and cosine distance produce very similar results.</p>
+      <p>Related to correlation distance, cosine distance measures the angle between two data vectors. It ignores the magnitude of the vectors entirely and focuses on their direction. Correlation distance is cosine distance computed after centring each region&rsquo;s profile on its own mean. The course z-scores each gene (column), not each region, so the two can still differ; they coincide only when each region&rsquo;s profile has a mean near zero.</p>
+      <h3>Manhattan (city-block) distance</h3>
+      <p>The sum of the absolute differences across all variables, like walking a city grid rather than cutting diagonally. Compared with Euclidean distance it is less dominated by one or two very large differences, so it is a little more robust to outlying values. Like Euclidean distance it depends on the scale of each variable, so use it on z-score normalized data. Note that Ward&rsquo;s linkage assumes Euclidean distance.</p>
 
       <div class="callout callout-info">
-        <strong>Which metric should you use?</strong> For z-score normalized brain data, Euclidean and correlation distance often produce similar results. If you are working with raw (non-normalized) data, correlation distance is usually safer because it is naturally invariant to scaling. The analysis page in this course uses Euclidean distance on z-score normalized data, which combines the benefits of both approaches.
+        <strong>Which metric should you use?</strong> For z-score normalized brain data, Euclidean and correlation distance often produce similar results. If you are working with raw (non-normalized) data, correlation distance is usually safer because it is naturally invariant to scaling. The analysis page in this course z-score normalizes each variable and then lets you choose Euclidean (the default), Manhattan, correlation or cosine distance, with average linkage (UPGMA) as the default linkage.
       </div>
     </div>
 
@@ -615,7 +617,7 @@
           <tr>
             <td><strong>Ward's</strong></td>
             <td>Merges the two clusters that cause the smallest increase in total within-cluster variance.</td>
-            <td>Tends to produce compact, roughly equal-sized clusters. The most commonly used method in neuroscience.</td>
+            <td>Tends to produce compact, roughly equal-sized clusters. Defined only for Euclidean distance.</td>
           </tr>
           <tr>
             <td><strong>Average</strong></td>
@@ -636,7 +638,7 @@
       </table>
 
       <div class="callout callout-info">
-        <strong>Recommendation for brain data:</strong> Ward's linkage with Euclidean distance on z-score normalized data is the most common choice in neuroimaging and transcriptomic studies. It tends to produce biologically interpretable clusters that correspond to known anatomical or functional groupings.
+        <strong>Recommendation for brain data:</strong> start with the page&rsquo;s default &mdash; average linkage (UPGMA) with Euclidean distance on z-score normalized data &mdash; then compare with Ward&rsquo;s linkage (Euclidean distance only) and with correlation distance. Average linkage with correlation distance is the classic clustergram recipe from gene-expression studies (Eisen et al., 1998); Ward&rsquo;s tends to give compact, evenly sized groups. Groupings that survive all three are the ones to trust.
       </div>
     </div>
 

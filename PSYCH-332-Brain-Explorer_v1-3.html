@@ -740,6 +740,14 @@
       background: rgba(7, 121, 190, 0.1);
     }
 
+    .gene-litonly { opacity: 0.75; font-style: italic; }
+    .data-dot { color: #2ecc71; font-size: 0.6em; margin-left: 1px; }
+    .mni-source { color: #7a9ab8; font-size: 0.85em; }
+    .avail { display: inline-block; font-size: 0.8em; padding: 0 6px; margin-left: 4px; border-radius: 8px; }
+    .avail-yes { background: rgba(46,204,113,0.15); color: #7be0a6; }
+    .avail-no { background: rgba(231,76,60,0.15); color: #f19a90; }
+    .region-thumb { width: 100%; margin-top: 8px; border-radius: 6px; background: #fff; }
+    .slot-data-note { margin: 8px 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.45; background: rgba(230,160,40,0.12); border: 1px solid rgba(230,160,40,0.45); color: #f0d9a8; }
     .slot-input.filled[data-slottype="gene"] {
       border-color: rgba(155, 89, 182, 0.6);
       background: rgba(155, 89, 182, 0.1);
@@ -1438,6 +1446,7 @@
               <button class="slot-clear hidden" id="clearGene" onclick="clearSlot('gene')">✕</button>
             </div>
           </div>
+          <div id="slotDataNote" class="slot-data-note" style="display:none;"></div>
           <div class="export-section">
             <button class="export-btn" id="exportBtn" disabled>Export Selection</button>
             <button class="export-btn" id="continueBtn" style="margin-top:8px; background:rgba(7,121,190,0.3); border-color:#0779be;" onclick="navigateToPrep()">Continue to Preparation &#8594;</button>
@@ -1629,15 +1638,41 @@
     // ============================================================
     // HELPER FUNCTIONS FOR ENHANCED LINKS AND INTERACTIONS
     // ============================================================
+    // ============================================================
+    // COURSE DATA AVAILABILITY (keep in sync with Data/metadata.json and Data/fmri_functions.csv)
+    // ============================================================
+    const COURSE_DATA_GENES = new Set(["DRD4", "KCNQ1OT1", "CACNA1H", "HCN4", "CHRNA5", "KCNH6", "CHRM2", "SCN1A", "KCNA6", "HCN2", "KCNH8", "CHRM4", "ADRB2", "CHRFAM7A", "CHRM1", "CHRNA7", "CHRNA9", "SCN9A", "CACNA1I", "HTR2C", "ENTHD1", "DRD5", "HTR1B", "HTR3C", "KCNQ1DN", "HCN3", "CHRNB2", "ADRB3", "KCNQ1", "CHRM5", "CHRNA1", "HTR7", "KCNA5", "CHRNB1", "ADRA2B", "DRD2", "DRD3", "HTR1D", "HTR1E", "KCNH4", "ADRB1", "DRD1", "ADRA2C", "HTR4", "HTR3A", "CACNA1E", "CACNA1S", "ADRA2A", "KCNH5", "ADRA1D", "KCNA4", "KCNQ3", "CACNA1C", "KCNQ4", "HTR1A", "ADRA1B", "KCNB2", "CHRM3", "HTR2A", "HTR1F", "HTR3B", "KCNB1", "KCNH3", "CACNA1F", "KCNQ5", "HCN1", "SCN8A", "CACNA1D", "KCNH1", "SCN2A", "KCNQ2", "KCNA1", "CACNA1B", "KCNH2", "KCNAB3", "KCND3", "CACNA1A", "CHRNE", "CHRNA10", "CHRNB3", "CHRNB4", "CHRNG", "KCNA2", "KCNA10", "KCNA3", "KCNC3", "KCNC4", "CACNA1G", "KCNH7", "HTR5A", "HTR6", "SCN3A", "SCN5A", "ADRA1A", "HTR2B", "HTR3D", "HTR3E", "KCNA7", "CHRND", "KCND1", "CHRNA6", "CHRNA2", "CHRNA3", "CHRNA4", "KCND2", "TH", "MAOA", "MAOB", "GAD1", "GAD2", "SLC17A7", "SLC17A6", "GABRA1", "GABRA2", "GRIN1", "GRIN2A", "GRIN2B", "GRIA1", "ACHE", "OXT", "OXTR", "NPY", "CRH", "POMC", "SST", "VIP", "PENK", "TAC1", "CCK", "NR3C1", "FKBP5", "OPRM1", "CNR1", "BDNF", "CREB1", "ARC", "FOS", "DISC1", "NRG1", "FOXP2", "CNTNAP2", "SHANK3", "APOE", "SNCA", "MAPT", "HTT", "PVALB", "GFAP", "SNAP25", "CLOCK"]);
+    const COURSE_DTI_REGIONS = new Set(["amygdala", "angular gyrus", "caudate", "cingulate gyrus frontal part", "cingulate gyrus parietal part", "cingulate gyrus retrosplenial part", "cuneus", "frontal operculum", "frontal pole", "fusiform gyrus", "globus pallidus", "gyrus rectus", "hippocampus", "inferior frontal gyrus", "inferior occipital gyrus", "inferior temporal gyrus", "insula", "lingual gyrus", "middle frontal gyrus", "middle temporal gyrus", "nucleus accumbens", "occipital pole", "occipito-temporal gyrus", "orbital gyrus", "paracentral lobule", "parahippocampal gyrus", "planum polare", "planum temporale", "postcentral gyrus", "posterior orbital gyrus", "precentral gyrus", "precuneus", "putamen", "subcallosal cingulate gyrus", "superior frontal gyrus", "superior occipital gyrus", "superior parietal lobule", "superior rostral gyrus", "superior temporal gyrus", "supramarginal gyrus", "temporal pole", "thalamus", "transverse gyri"]);
+    const COURSE_FMRI_REGIONS = new Set(["amygdala", "angular gyrus", "caudate", "cerebellar cortex", "cingulate gyrus frontal part", "cingulate gyrus parietal part", "cingulate gyrus retrosplenial part", "claustrum", "cuneus", "dentate nucleus", "epithalamus", "fastigial nucleus", "frontal operculum", "frontal pole", "fusiform gyrus", "globus pallidus", "gyrus rectus", "hippocampus", "inferior frontal gyrus", "inferior temporal gyrus", "insula", "interposed nucleus", "lingual gyrus", "middle frontal gyrus", "middle temporal gyrus", "myelencephalon", "nucleus accumbens", "occipital pole", "occipito-temporal gyrus", "orbital gyrus", "paracentral lobule", "parahippocampal gyrus", "parolfactory gyri", "planum polare", "planum temporale", "pontine tegmentum", "postcentral gyrus", "precentral gyrus", "precuneus", "putamen", "red nucleus", "subcallosal cingulate gyrus", "substantia nigra", "subthalamic nucleus", "superior frontal gyrus", "superior parietal lobule", "superior temporal gyrus", "supramarginal gyrus", "temporal pole", "thalamus", "transverse gyri", "basal part of pons", "hypothalamus", "inferior occipital gyrus", "mesencephalon", "paraterminal gyrus", "piriform cortex", "posterior orbital gyrus", "septal nuclei", "substantia innominata", "superior occipital gyrus", "superior rostral gyrus"]);
+    // Neurosynth study counts for the 50 course fMRI terms
+    const FUNCTION_STUDY_COUNTS = {"Addiction": 135, "Arithmetic": 96, "Arousal": 295, "Attention": 1831, "Aversive": 238, "Decision Making": 509, "Default Mode": 777, "Emotions": 444, "Eye Movements": 116, "Face": 896, "Food": 171, "Hearing": 124, "Heart Rate": 72, "Imagery": 312, "Language": 1101, "Memory": 2744, "Movement": 670, "Navigation": 77, "Pain": 516, "Planning": 258, "Pleasant": 120, "Reading": 521, "Reward": 922, "Sleep": 154, "Sound": 271, "Spatial": 1424, "Tapping": 132, "Theory of Mind": 181, "Touch": 110, "Vision": 137, "Social": 1302, "Learning": 1144, "Working Memory": 1091, "Semantic": 1031, "Action": 886, "Encoding": 882, "Object": 851, "Speech": 642, "Motion": 451, "Anxiety": 449, "Loss": 396, "Episodic Memory": 332, "Sentence": 307, "Emotion Regulation": 247, "Self Referential": 166, "Music": 163, "Sad": 163, "Conditioning": 160, "Autobiographical": 143, "Disgust": 103};
+    const GENE_DATA_NOTES = {
+      "CHRNA1": "mainly expressed outside the brain (muscle, heart or retina); its brain pattern is low-level",
+      "CHRNB1": "mainly expressed outside the brain (muscle, heart or retina); its brain pattern is low-level",
+      "CHRND": "mainly expressed outside the brain (muscle, heart or retina); its brain pattern is low-level",
+      "CHRNE": "mainly expressed outside the brain (muscle, heart or retina); its brain pattern is low-level",
+      "CHRNG": "mainly expressed outside the brain (muscle, heart or retina); its brain pattern is low-level",
+      "CACNA1S": "mainly expressed outside the brain (muscle, heart or retina); its brain pattern is low-level",
+      "SCN5A": "mainly expressed outside the brain (muscle, heart or retina); its brain pattern is low-level",
+      "CACNA1F": "mainly expressed outside the brain (muscle, heart or retina); its brain pattern is low-level",
+      "KCNQ1OT1": "not a receptor or channel protein gene (non-coding or other transcript)",
+      "KCNQ1DN": "not a receptor or channel protein gene (non-coding or other transcript)",
+      "ENTHD1": "not a receptor or channel protein gene (non-coding or other transcript)"
+    };
+    // Former or alias symbols still accepted in search, resolved to the official HGNC symbol
+    const GENE_SYMBOL_ALIASES = { "dat1": "SLC6A3", "dat": "SLC6A3", "net": "SLC6A2", "gcr": "NR3C1", "gr": "NR3C1", "mao": "MAOA", "orexin": "HCRT", "hypocretin": "HCRT", "dj1": "PARK7", "dj-1": "PARK7", "park2": "PRKN", "parkin": "PRKN", "odz4": "TENM4", "oxytocin": "OXT", "somatostatin": "SST", "enkephalin": "PENK", "proenkephalin": "PENK", "cholecystokinin": "CCK", "parvalbumin": "PVALB", "crf": "CRH", "vglut1": "SLC17A7", "vglut2": "SLC17A6", "sert": "SLC6A4", "5-htt": "SLC6A4", "neuropeptide y": "NPY", "acetylcholinesterase": "ACHE", "alpha-synuclein": "SNCA", "huntingtin": "HTT", "tau": "MAPT", "glucocorticoid receptor": "NR3C1", "mu opioid receptor": "OPRM1", "cb1": "CNR1", "pomc": "POMC", "substance p": "TAC1" };
+
     // Override Allen Brain Atlas search terms for genes with non-standard naming
-    const GENE_ALLEN_TERMS = { "ODZ4": "ODZ" };
+    const GENE_ALLEN_TERMS = {};
 
     function makeGeneLink(geneName) {
       const searchTerm = GENE_ALLEN_TERMS[geneName] || geneName;
       const url = `https://human.brain-map.org/microarray/search/show?search_type=gene&search_term=${searchTerm}`;
       const isSelected = SELECTED_GENES.has(geneName);
-      const className = isSelected ? 'gene-selected gene-link' : 'gene-link';
-      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="${className}" data-slot-type="gene" data-slot-value="${geneName}">${geneName}</a>`;
+      const inData = COURSE_DATA_GENES.has(geneName);
+      const className = (isSelected ? 'gene-selected gene-link' : 'gene-link') + (inData ? ' gene-indata' : ' gene-litonly');
+      const tip = inData ? ('In the course gene-expression data' + (GENE_DATA_NOTES[geneName] ? ' — note: ' + GENE_DATA_NOTES[geneName] : '')) : 'Not in the 150 course genes — the Data Analysis page can add it from the full Allen set if the microarray measured it';
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="${className}" title="${tip}" data-slot-type="gene" data-slot-value="${geneName}">${geneName}${inData ? '<sup class="data-dot">&#9679;</sup>' : ''}</a>`;
     }
 
     // Override NeuroSynth search terms for functions whose names don't match NeuroSynth's terms
@@ -1754,7 +1789,7 @@
       },
       {
         name: "Aversive",
-        synonyms: ["aversive processing", "aversive conditioning", "aversive stimuli", "negative valence", "threat processing", "punishment", "negative reinforcement", "avoidance learning", "aversive memory", "disgust", "revulsion", "unpleasantness", "negative affect", "defensive behavior", "harm avoidance", "loss aversion", "aversive prediction error"],
+        synonyms: ["aversive processing", "aversive conditioning", "aversive stimuli", "negative valence", "threat processing", "punishment", "negative reinforcement", "avoidance learning", "aversive memory", "revulsion", "unpleasantness", "negative affect", "defensive behavior", "harm avoidance", "loss aversion", "aversive prediction error"],
         disorderTerms: ["anxiety disorders", "phobias", "PTSD", "panic", "aversion therapy"],
         keyRegions: ["amygdala", "anterior insula", "ACC", "PAG", "hypothalamus", "BNST"],
         relatedDisorders: ["PTSD", "Anxiety Disorders", "OCD"]
@@ -1768,7 +1803,7 @@
       },
       {
         name: "Default Mode",
-        synonyms: ["default mode network", "DMN", "resting state", "task-negative network", "self-referential processing", "mind wandering", "spontaneous thought", "stimulus-independent thought", "daydreaming", "autobiographical memory", "introspection", "internal mentation", "self-reflection", "future thinking", "mental time travel", "mentalizing network"],
+        synonyms: ["default mode network", "DMN", "resting state", "task-negative network", "self-referential processing", "mind wandering", "spontaneous thought", "stimulus-independent thought", "daydreaming", "introspection", "internal mentation", "self-reflection", "future thinking", "mental time travel", "mentalizing network"],
         disorderTerms: ["DMN disruption", "rumination", "thought disorder", "dissociation", "mind wandering"],
         keyRegions: ["mPFC", "PCC", "precuneus", "angular gyrus", "lateral temporal cortex", "hippocampal formation"],
         relatedDisorders: ["Alzheimer's Disease", "Depression (MDD)", "Schizophrenia"]
@@ -1825,14 +1860,14 @@
       },
       {
         name: "Language",
-        synonyms: ["speech processing", "linguistic processing", "syntax", "semantics", "phonology", "morphology", "pragmatics", "lexical processing", "sentence comprehension", "word production", "verbal fluency", "discourse processing", "narrative comprehension", "language production", "language comprehension", "bilingualism", "sign language", "speech perception", "word retrieval", "lexical access", "verbal working memory", "phonological processing", "syntactic parsing"],
+        synonyms: ["speech processing", "linguistic processing", "semantics", "phonology", "morphology", "pragmatics", "lexical processing", "word production", "verbal fluency", "discourse processing", "narrative comprehension", "language production", "language comprehension", "bilingualism", "sign language", "word retrieval", "lexical access", "verbal working memory", "phonological processing", "syntactic parsing"],
         disorderTerms: ["aphasia", "Broca's aphasia", "Wernicke's aphasia", "dysarthria", "dyslexia", "specific language impairment", "stuttering", "anomia", "agrammatism", "semantic dementia", "primary progressive aphasia"],
         keyRegions: ["Broca's area", "BA 44", "BA 45", "Wernicke's area", "BA 22", "arcuate fasciculus", "angular gyrus", "STS", "temporal pole", "IFG"],
         relatedDisorders: ["Stroke", "Brain Cancer", "TBI", "Epilepsy"]
       },
       {
         name: "Memory",
-        synonyms: ["episodic memory", "semantic memory", "declarative memory", "working memory", "short-term memory", "long-term memory", "memory encoding", "memory retrieval", "memory consolidation", "recognition memory", "recall", "recollection", "familiarity", "source memory", "associative memory", "prospective memory", "autobiographical memory", "spatial memory", "relational memory", "memory reconsolidation", "mnemonic processing"],
+        synonyms: [ "declarative memory", "short-term memory", "long-term memory", "memory retrieval", "memory consolidation", "recognition memory", "recall", "familiarity", "associative memory", "prospective memory", "spatial memory", "relational memory", "memory reconsolidation", "mnemonic processing"],
         disorderTerms: ["amnesia", "anterograde amnesia", "retrograde amnesia", "Alzheimer's disease", "mild cognitive impairment", "MCI", "confabulation", "false memories", "dissociative amnesia", "Korsakoff syndrome", "transient global amnesia"],
         keyRegions: ["hippocampus", "entorhinal cortex", "parahippocampal gyrus", "PFC", "perirhinal cortex", "retrosplenial cortex", "fornix"],
         relatedDisorders: ["Alzheimer's Disease", "TBI", "Epilepsy", "Stroke"]
@@ -1874,7 +1909,7 @@
       },
       {
         name: "Reward",
-        synonyms: ["reward processing", "reward prediction", "reward anticipation", "reward receipt", "reward prediction error", "incentive motivation", "reinforcement", "positive reinforcement", "reward learning", "reward value", "dopaminergic reward", "mesolimbic pathway", "wanting", "motivational salience", "incentive salience", "reward sensitivity", "monetary reward", "social reward", "intrinsic motivation"],
+        synonyms: ["reward processing", "reward prediction", "reward anticipation", "reward receipt", "reward prediction error", "incentive motivation", "reinforcement", "positive reinforcement", "reward value", "dopaminergic reward", "mesolimbic pathway", "wanting", "motivational salience", "incentive salience", "reward sensitivity", "monetary reward", "social reward", "intrinsic motivation"],
         disorderTerms: ["reward deficiency syndrome", "addiction", "reward hijacking", "excessive reward seeking", "motivational deficit", "blunted reward response"],
         keyRegions: ["VTA", "NAc", "ventral striatum", "OFC", "vmPFC", "ACC", "dopaminergic pathways"],
         relatedDisorders: ["Substance Use Disorders", "Depression (MDD)", "Bipolar Disorder", "ADHD"]
@@ -1922,11 +1957,158 @@
         relatedDisorders: ["Spinal Cord Injury", "Chronic Pain", "MS", "Stroke"]
       },
       {
+        name: "Planning",
+        synonyms: ["action planning", "goal-directed planning", "plan", "plans", "Tower of London", "Tower of Hanoi", "problem solving", "sequencing of goals", "prospective thinking", "strategy formation", "means-end reasoning", "future planning"],
+        disorderTerms: ["dysexecutive syndrome", "frontal lobe syndrome", "executive dysfunction"],
+        keyRegions: ["dlPFC", "PFC", "premotor", "SMA", "posterior parietal", "caudate"],
+        relatedDisorders: ["ADHD", "Schizophrenia", "Parkinson's Disease", "TBI"]
+      },
+      {
         name: "Vision",
-        synonyms: ["visual processing", "visual perception", "visual cortex", "object recognition", "scene perception", "motion perception", "color perception", "contrast sensitivity", "visual acuity", "pattern recognition", "form perception", "depth perception", "stereopsis", "visual search", "feature detection", "ventral stream", "dorsal stream", "retinotopic organization", "visual field", "visual attention", "visual awareness"],
+        synonyms: ["visual processing", "visual perception", "visual cortex", "scene perception", "color perception", "contrast sensitivity", "visual acuity", "pattern recognition", "form perception", "depth perception", "stereopsis", "visual search", "feature detection", "ventral stream", "dorsal stream", "retinotopic organization", "visual field", "visual attention", "visual awareness"],
         disorderTerms: ["cortical blindness", "hemianopia", "scotoma", "visual agnosia", "achromatopsia", "akinetopsia", "prosopagnosia", "simultanagnosia", "optic ataxia", "Charles Bonnet syndrome", "amblyopia"],
         keyRegions: ["V1", "BA 17", "V2", "BA 18", "V3", "V4", "V5", "lateral occipital", "fusiform", "IPS", "FEF", "LGN"],
         relatedDisorders: ["Stroke", "Brain Cancer", "MS", "TBI", "Migraine"]
+      },
+      {
+        name: "Social",
+        synonyms: ["social interaction", "social behavior", "social evaluation", "social exclusion", "social context", "interpersonal"],
+        disorderTerms: ["social anxiety", "social withdrawal", "social impairment"],
+        keyRegions: ["mPFC", "temporal pole", "STS", "TPJ", "amygdala"],
+        relatedDisorders: ["Autism", "Schizophrenia", "Anxiety Disorders"]
+      },
+      {
+        name: "Learning",
+        synonyms: ["associative learning", "trial and error learning", "feedback learning", "instrumental learning", "learning rate", "reward learning"],
+        disorderTerms: ["learning disability", "learning deficits"],
+        keyRegions: ["striatum", "NAc", "hippocampus", "OFC"],
+        relatedDisorders: ["ADHD", "Substance Use Disorders", "Parkinson's Disease"]
+      },
+      {
+        name: "Working Memory",
+        synonyms: ["short term memory", "n-back", "n back", "delayed match to sample", "maintenance", "memory load", "digit span"],
+        disorderTerms: ["working memory deficit", "executive dysfunction"],
+        keyRegions: ["dlPFC", "posterior parietal", "premotor", "IPS"],
+        relatedDisorders: ["Schizophrenia", "ADHD", "Alzheimer's Disease"]
+      },
+      {
+        name: "Semantic",
+        synonyms: ["meaning", "word meaning", "semantic processing", "semantic knowledge", "conceptual knowledge", "semantic categorization", "semantic memory"],
+        disorderTerms: ["semantic dementia", "anomia"],
+        keyRegions: ["middle temporal gyrus", "anterior temporal lobe", "IFG", "angular gyrus"],
+        relatedDisorders: ["Alzheimer's Disease", "Stroke"]
+      },
+      {
+        name: "Action",
+        synonyms: ["action observation", "action understanding", "goal directed action", "tool use", "grasping action", "mirror neurons"],
+        disorderTerms: ["apraxia", "ideomotor apraxia"],
+        keyRegions: ["premotor", "inferior parietal", "supramarginal gyrus", "M1"],
+        relatedDisorders: ["Stroke", "Parkinson's Disease", "Autism"]
+      },
+      {
+        name: "Encoding",
+        synonyms: ["memory formation", "subsequent memory", "successful encoding", "learning new information", "encoding of memories", "memory encoding"],
+        disorderTerms: ["anterograde amnesia", "encoding deficit"],
+        keyRegions: ["hippocampus", "parahippocampal gyrus", "IFG", "amygdala"],
+        relatedDisorders: ["Alzheimer's Disease", "TBI", "Epilepsy"]
+      },
+      {
+        name: "Object",
+        synonyms: ["object perception", "object processing", "visual objects", "object categories", "shape perception", "object recognition"],
+        disorderTerms: ["visual agnosia", "object agnosia"],
+        keyRegions: ["lateral occipital", "fusiform", "inferior temporal"],
+        relatedDisorders: ["Stroke", "Alzheimer's Disease"]
+      },
+      {
+        name: "Speech",
+        synonyms: ["speech production", "spoken language", "articulation", "phonemes", "verbal communication", "speech perception"],
+        disorderTerms: ["aphasia", "dysarthria", "apraxia of speech", "stuttering"],
+        keyRegions: ["STG", "Heschl's gyrus", "Broca's area", "planum temporale"],
+        relatedDisorders: ["Stroke", "Autism", "Parkinson's Disease"]
+      },
+      {
+        name: "Motion",
+        synonyms: ["visual motion", "moving stimuli", "optic flow", "biological motion", "coherent motion", "motion perception"],
+        disorderTerms: ["akinetopsia"],
+        keyRegions: ["V5", "lateral occipital", "occipitotemporal cortex", "posterior parietal"],
+        relatedDisorders: ["Stroke", "Migraine"]
+      },
+      {
+        name: "Anxiety",
+        synonyms: ["anxious", "worry", "anxiety disorder", "trait anxiety", "state anxiety", "nervousness", "threat anticipation"],
+        disorderTerms: ["generalized anxiety disorder", "panic disorder", "phobia", "social anxiety disorder"],
+        keyRegions: ["amygdala", "BNST", "insula", "ACC", "vmPFC"],
+        relatedDisorders: ["Anxiety Disorders", "PTSD", "Depression (MDD)", "OCD"]
+      },
+      {
+        name: "Loss",
+        synonyms: ["monetary loss", "losses", "financial loss", "losing", "negative outcome", "punishment outcome"],
+        disorderTerms: ["pathological gambling", "gambling disorder"],
+        keyRegions: ["NAc", "ventral striatum", "insula", "OFC"],
+        relatedDisorders: ["Substance Use Disorders", "Depression (MDD)"]
+      },
+      {
+        name: "Episodic Memory",
+        synonyms: ["episodic", "event memory", "remembering events", "memory for events", "episodic retrieval", "recollection", "source memory"],
+        disorderTerms: ["amnesia", "episodic memory impairment"],
+        keyRegions: ["hippocampus", "parahippocampal gyrus", "precuneus", "PCC"],
+        relatedDisorders: ["Alzheimer's Disease", "Epilepsy", "TBI"]
+      },
+      {
+        name: "Sentence",
+        synonyms: ["sentence processing", "syntactic processing", "grammar", "sentence reading", "narrative", "syntax", "sentence comprehension"],
+        disorderTerms: ["agrammatism", "aphasia"],
+        keyRegions: ["IFG", "Broca's area", "STG", "middle temporal gyrus"],
+        relatedDisorders: ["Stroke", "Autism"]
+      },
+      {
+        name: "Emotion Regulation",
+        synonyms: ["regulation of emotion", "reappraisal", "cognitive reappraisal", "emotion suppression", "expressive suppression", "affect regulation", "coping"],
+        disorderTerms: ["emotional dysregulation", "affective instability"],
+        keyRegions: ["vlPFC", "dlPFC", "vmPFC", "amygdala", "ACC"],
+        relatedDisorders: ["Depression (MDD)", "Anxiety Disorders", "PTSD", "Bipolar Disorder"]
+      },
+      {
+        name: "Self Referential",
+        synonyms: ["self-referential", "self referential processing", "self reference", "self knowledge", "thinking about oneself", "self concept"],
+        disorderTerms: ["depersonalization", "rumination"],
+        keyRegions: ["mPFC", "PCC", "precuneus", "ACC"],
+        relatedDisorders: ["Depression (MDD)", "Schizophrenia", "Autism"]
+      },
+      {
+        name: "Music",
+        synonyms: ["musical", "music perception", "melody", "musicians", "musical training", "harmony", "singing"],
+        disorderTerms: ["amusia", "musical anhedonia"],
+        keyRegions: ["STG", "planum temporale", "Heschl's gyrus", "IFG"],
+        relatedDisorders: ["Stroke", "Autism"]
+      },
+      {
+        name: "Sad",
+        synonyms: ["sadness", "sad faces", "sad mood", "unhappy", "sorrow", "grief"],
+        disorderTerms: ["dysphoria", "anhedonia"],
+        keyRegions: ["amygdala", "sgACC", "insula", "vmPFC"],
+        relatedDisorders: ["Depression (MDD)", "Bipolar Disorder"]
+      },
+      {
+        name: "Conditioning",
+        synonyms: ["fear conditioning", "classical conditioning", "pavlovian conditioning", "conditioned stimulus", "extinction", "fear extinction", "conditioned response"],
+        disorderTerms: ["phobia", "conditioned fear"],
+        keyRegions: ["amygdala", "hippocampus", "vmPFC", "insula"],
+        relatedDisorders: ["PTSD", "Anxiety Disorders", "Substance Use Disorders"]
+      },
+      {
+        name: "Autobiographical",
+        synonyms: ["personal memories", "life events", "personal past", "remembering the past", "autobiographical memory"],
+        disorderTerms: ["retrograde amnesia"],
+        keyRegions: ["hippocampus", "mPFC", "PCC", "retrosplenial cortex"],
+        relatedDisorders: ["Alzheimer's Disease", "Depression (MDD)", "PTSD"]
+      },
+      {
+        name: "Disgust",
+        synonyms: ["disgusted", "disgusting", "contamination", "disgust faces", "moral disgust"],
+        disorderTerms: ["contamination fears"],
+        keyRegions: ["insula", "amygdala", "basal ganglia", "OFC"],
+        relatedDisorders: ["OCD", "Huntington's Disease", "Anxiety Disorders"]
       }
     ];
 
@@ -1934,40 +2116,40 @@
     // DATA: BRAIN REGIONS (~75 regions)
     // ============================================================
     const BRAIN_REGIONS = [
-      { name: "Superior Frontal Gyrus", aliases: ["SFG", "superior frontal", "dorsomedial PFC", "medial frontal"], brodmann: ["BA 6", "BA 8", "BA 9", "BA 10"], lobe: "Frontal", functions: ["Motor planning", "Executive function", "Working memory", "Self-referential processing"], mni: "(-14, 36, 42)", relatedFunctions: ["Attention", "Decision Making", "Default Mode", "Movement"], relatedDisorders: ["ADHD", "Depression (MDD)", "Schizophrenia", "OCD"] },
-      { name: "Middle Frontal Gyrus", aliases: ["MFG", "middle frontal"], brodmann: ["BA 8", "BA 9", "BA 10", "BA 46"], lobe: "Frontal", functions: ["Working memory", "Cognitive control", "Attention"], mni: "(-38, 28, 28)", relatedFunctions: ["Attention", "Decision Making", "Language"], relatedDisorders: ["ADHD", "Schizophrenia", "Depression (MDD)", "OCD"] },
-      { name: "Inferior Frontal Gyrus - Pars Opercularis", aliases: ["IFG", "Broca's area", "BA 44"], brodmann: ["BA 44"], lobe: "Frontal", functions: ["Speech production", "Language", "Motor execution"], mni: "(-47, 18, 14)", relatedFunctions: ["Language", "Movement", "Attention"], relatedDisorders: ["Schizophrenia", "Autism", "Stroke", "Epilepsy"] },
-      { name: "Inferior Frontal Gyrus - Pars Triangularis", aliases: ["IFG triangularis", "BA 45"], brodmann: ["BA 45"], lobe: "Frontal", functions: ["Language semantics", "Cognitive control"], mni: "(-44, 28, 4)", relatedFunctions: ["Language", "Decision Making"], relatedDisorders: ["Schizophrenia", "Autism", "ADHD"] },
+      { name: "Superior Frontal Gyrus", aliases: ["SFG", "superior frontal", "dorsomedial PFC", "medial frontal"], brodmann: ["BA 6", "BA 8", "BA 9", "BA 10"], lobe: "Frontal", functions: ["Motor planning", "Executive function", "Working memory", "Self-referential processing"], mni: "(-14, 20, 56)", mniSource: "atlas", relatedFunctions: ["Attention", "Decision Making", "Default Mode", "Movement"], relatedDisorders: ["ADHD", "Depression (MDD)", "Schizophrenia", "OCD"] },
+      { name: "Middle Frontal Gyrus", aliases: ["MFG", "middle frontal"], brodmann: ["BA 8", "BA 9", "BA 10", "BA 46"], lobe: "Frontal", functions: ["Working memory", "Cognitive control", "Attention"], mni: "(-38, 18, 42)", mniSource: "atlas", relatedFunctions: ["Attention", "Decision Making", "Language"], relatedDisorders: ["ADHD", "Schizophrenia", "Depression (MDD)", "OCD"] },
+      { name: "Inferior Frontal Gyrus - Pars Opercularis", aliases: ["IFG", "Broca's area", "BA 44"], brodmann: ["BA 44"], lobe: "Frontal", functions: ["Speech production", "Language", "Motor execution"], mni: "(-50, 14, 16)", mniSource: "atlas", relatedFunctions: ["Language", "Movement", "Attention"], relatedDisorders: ["Schizophrenia", "Autism", "Stroke", "Epilepsy"] },
+      { name: "Inferior Frontal Gyrus - Pars Triangularis", aliases: ["IFG triangularis", "BA 45"], brodmann: ["BA 45"], lobe: "Frontal", functions: ["Language semantics", "Cognitive control"], mni: "(-50, 28, 8)", mniSource: "atlas", relatedFunctions: ["Language", "Decision Making"], relatedDisorders: ["Schizophrenia", "Autism", "ADHD"] },
       { name: "Inferior Frontal Gyrus - Pars Orbitalis", aliases: ["IFG orbitalis", "BA 47"], brodmann: ["BA 47"], lobe: "Frontal", functions: ["Semantic processing", "Social cognition"], mni: "(-40, 32, -6)", relatedFunctions: ["Language", "Theory of Mind"], relatedDisorders: ["OCD", "Anxiety Disorders", "Depression (MDD)"] },
-      { name: "Precentral Gyrus", aliases: ["primary motor cortex", "M1", "BA 4"], brodmann: ["BA 4"], lobe: "Frontal", functions: ["Motor execution", "Motor planning"], mni: "(-32, -20, 48)", relatedFunctions: ["Movement", "Tapping", "Eye Movements"], relatedDisorders: ["Stroke", "Cerebral Palsy", "Parkinson's Disease", "ALS", "TBI"] },
-      { name: "Medial Frontal Gyrus", aliases: ["medial prefrontal", "medial PFC", "vmPFC"], brodmann: ["BA 11", "BA 12", "BA 25", "BA 32"], lobe: "Frontal", functions: ["Emotion regulation", "Self-referential processing", "Decision making"], mni: "(-4, 46, -8)", relatedFunctions: ["Emotions", "Decision Making", "Default Mode"], relatedDisorders: ["Depression (MDD)", "PTSD", "Anxiety Disorders", "OCD", "Substance Use Disorders"] },
+      { name: "Precentral Gyrus", aliases: ["primary motor cortex", "M1", "BA 4"], brodmann: ["BA 4"], lobe: "Frontal", functions: ["Motor execution", "Motor planning"], mni: "(-34, -12, 50)", mniSource: "atlas", relatedFunctions: ["Movement", "Tapping", "Eye Movements"], relatedDisorders: ["Stroke", "Cerebral Palsy", "Parkinson's Disease", "ALS", "TBI"] },
+      { name: "Ventromedial Prefrontal Cortex", aliases: ["Medial Frontal Gyrus", "medial frontal gyrus", "medial prefrontal", "medial PFC", "vmPFC"], brodmann: ["BA 11", "BA 12", "BA 25", "BA 32"], lobe: "Frontal", functions: ["Emotion regulation", "Self-referential processing", "Decision making"], mni: "(-6, 44, -18)", mniSource: "atlas", relatedFunctions: ["Emotions", "Decision Making", "Default Mode"], relatedDisorders: ["Depression (MDD)", "PTSD", "Anxiety Disorders", "OCD", "Substance Use Disorders"] },
       { name: "Orbitofrontal Cortex - Medial", aliases: ["medial OFC", "mOFC"], brodmann: ["BA 11", "BA 12"], lobe: "Frontal", functions: ["Value processing", "Decision making", "Reward"], mni: "(-6, 42, -12)", relatedFunctions: ["Reward", "Decision Making", "Emotions"], relatedDisorders: ["OCD", "Depression (MDD)", "Substance Use Disorders", "Eating Disorders"] },
-      { name: "Orbitofrontal Cortex - Lateral", aliases: ["lateral OFC", "lOFC"], brodmann: ["BA 47"], lobe: "Frontal", functions: ["Value comparison", "Punishment processing"], mni: "(-32, 30, -12)", relatedFunctions: ["Aversive", "Decision Making"], relatedDisorders: ["OCD", "Anxiety Disorders", "Substance Use Disorders"] },
-      { name: "Frontal Pole", aliases: ["frontopolar cortex", "Fp"], brodmann: ["BA 10"], lobe: "Frontal", functions: ["Abstract reasoning", "Cognitive branching"], mni: "(-24, 56, 8)", relatedFunctions: ["Decision Making", "Attention"], relatedDisorders: ["Depression (MDD)", "ADHD", "Schizophrenia"] },
+      { name: "Orbitofrontal Cortex - Lateral", aliases: ["lateral OFC", "lOFC"], brodmann: ["BA 47"], lobe: "Frontal", functions: ["Value comparison", "Punishment processing"], mni: "(-30, 24, -16)", mniSource: "atlas", relatedFunctions: ["Aversive", "Decision Making"], relatedDisorders: ["OCD", "Anxiety Disorders", "Substance Use Disorders"] },
+      { name: "Frontal Pole", aliases: ["frontopolar cortex", "Fp"], brodmann: ["BA 10"], lobe: "Frontal", functions: ["Abstract reasoning", "Cognitive branching"], mni: "(-24, 52, 8)", mniSource: "atlas", relatedFunctions: ["Decision Making", "Attention"], relatedDisorders: ["Depression (MDD)", "ADHD", "Schizophrenia"] },
       { name: "Anterior Cingulate Cortex - Dorsal", aliases: ["dACC", "dorsal ACC", "cingulate motor area"], brodmann: ["BA 24", "BA 32"], lobe: "Limbic", functions: ["Attention", "Error detection", "Conflict monitoring"], mni: "(-4, 14, 38)", relatedFunctions: ["Attention", "Emotions", "Decision Making"], relatedDisorders: ["Depression (MDD)", "ADHD", "OCD", "Anxiety Disorders", "Chronic Pain", "Schizophrenia"] },
       { name: "Anterior Cingulate Cortex - Ventral", aliases: ["vACC", "ventral ACC"], brodmann: ["BA 24", "BA 25"], lobe: "Limbic", functions: ["Emotion regulation", "Reward processing"], mni: "(-2, 32, -6)", relatedFunctions: ["Emotions", "Reward", "Aversive"], relatedDisorders: ["Depression (MDD)", "PTSD", "Anxiety Disorders", "Bipolar Disorder"] },
       { name: "Anterior Cingulate Cortex - Subgenual", aliases: ["sgACC", "subgenual cingulate"], brodmann: ["BA 25"], lobe: "Limbic", functions: ["Mood regulation", "Depression related"], mni: "(-6, 20, -16)", relatedFunctions: ["Emotions", "Default Mode"], relatedDisorders: ["Depression (MDD)", "Bipolar Disorder"] },
-      { name: "Supplementary Motor Area", aliases: ["SMA", "BA 6"], brodmann: ["BA 6"], lobe: "Frontal", functions: ["Movement planning", "Motor sequencing", "Bilateral coordination"], mni: "(-6, 8, 54)", relatedFunctions: ["Movement", "Tapping", "Attention"], relatedDisorders: ["Parkinson's Disease", "Stroke", "Epilepsy", "Tourette's Syndrome"] },
-      { name: "Postcentral Gyrus", aliases: ["primary somatosensory", "S1", "BA 1/2/3"], brodmann: ["BA 1", "BA 2", "BA 3"], lobe: "Parietal", functions: ["Somatosensory processing", "Touch", "Proprioception"], mni: "(-40, -24, 44)", relatedFunctions: ["Touch", "Pain", "Movement"], relatedDisorders: ["Stroke", "Chronic Pain", "Cerebral Palsy", "MS"] },
-      { name: "Superior Parietal Lobule", aliases: ["SPL", "superior parietal", "BA 5/7"], brodmann: ["BA 5", "BA 7"], lobe: "Parietal", functions: ["Spatial processing", "Visuomotor integration"], mni: "(-24, -54, 58)", relatedFunctions: ["Spatial", "Movement", "Vision"], relatedDisorders: ["Alzheimer's Disease", "Stroke", "Autism"] },
+      { name: "Supplementary Motor Area", aliases: ["SMA", "BA 6"], brodmann: ["BA 6"], lobe: "Frontal", functions: ["Movement planning", "Motor sequencing", "Bilateral coordination"], mni: "(-4, -2, 56)", mniSource: "atlas", relatedFunctions: ["Movement", "Tapping", "Attention"], relatedDisorders: ["Parkinson's Disease", "Stroke", "Epilepsy", "Tourette's Syndrome"] },
+      { name: "Postcentral Gyrus", aliases: ["primary somatosensory", "S1", "BA 1/2/3"], brodmann: ["BA 1", "BA 2", "BA 3"], lobe: "Parietal", functions: ["Somatosensory processing", "Touch", "Proprioception"], mni: "(-38, -28, 52)", mniSource: "atlas", relatedFunctions: ["Touch", "Pain", "Movement"], relatedDisorders: ["Stroke", "Chronic Pain", "Cerebral Palsy", "MS"] },
+      { name: "Superior Parietal Lobule", aliases: ["SPL", "superior parietal", "BA 5/7"], brodmann: ["BA 5", "BA 7"], lobe: "Parietal", functions: ["Spatial processing", "Visuomotor integration"], mni: "(-30, -50, 58)", mniSource: "atlas", relatedFunctions: ["Spatial", "Movement", "Vision"], relatedDisorders: ["Alzheimer's Disease", "Stroke", "Autism"] },
       { name: "Inferior Parietal Lobule", aliases: ["IPL", "inferior parietal"], brodmann: ["BA 39", "BA 40"], lobe: "Parietal", functions: ["Language", "Spatial processing", "Integration"], mni: "(-54, -56, 36)", relatedFunctions: ["Language", "Spatial", "Reading"], relatedDisorders: ["Alzheimer's Disease", "Schizophrenia", "Stroke", "Autism"] },
-      { name: "Supramarginal Gyrus", aliases: ["SMG", "BA 40"], brodmann: ["BA 40"], lobe: "Parietal", functions: ["Phonological processing", "Language"], mni: "(-58, -44, 24)", relatedFunctions: ["Language", "Reading"], relatedDisorders: ["Stroke", "Autism", "Schizophrenia"] },
-      { name: "Angular Gyrus", aliases: ["AG", "BA 39"], brodmann: ["BA 39"], lobe: "Parietal", functions: ["Semantic processing", "Default mode"], mni: "(-48, -66, 32)", relatedFunctions: ["Language", "Reading", "Default Mode"], relatedDisorders: ["Alzheimer's Disease", "Stroke", "Schizophrenia"] },
-      { name: "Precuneus", aliases: ["medial parietal", "precuneal cortex"], brodmann: ["BA 7", "BA 31"], lobe: "Parietal", functions: ["Self-referential processing", "Episodic memory", "Spatial processing"], mni: "(-8, -58, 44)", relatedFunctions: ["Default Mode", "Memory", "Spatial"], relatedDisorders: ["Alzheimer's Disease", "Depression (MDD)", "Schizophrenia"] },
-      { name: "Posterior Cingulate Cortex", aliases: ["PCC", "medial parietal cortex"], brodmann: ["BA 23", "BA 31"], lobe: "Limbic", functions: ["Autobiographical memory", "Default mode"], mni: "(-4, -48, 30)", relatedFunctions: ["Default Mode", "Memory"], relatedDisorders: ["Alzheimer's Disease", "Depression (MDD)", "ADHD"] },
-      { name: "Superior Temporal Gyrus", aliases: ["STG", "superior temporal", "Wernicke's area", "wernickes area", "Wernicke area", "posterior STG"], brodmann: ["BA 21", "BA 22", "BA 38"], lobe: "Temporal", functions: ["Auditory processing", "Theory of mind", "Language", "Language comprehension"], mni: "(-58, -20, 8)", relatedFunctions: ["Hearing", "Sound", "Theory of Mind", "Language"], relatedDisorders: ["Schizophrenia", "Autism", "Stroke", "Epilepsy"] },
-      { name: "Middle Temporal Gyrus", aliases: ["MTG", "middle temporal"], brodmann: ["BA 20", "BA 21", "BA 37"], lobe: "Temporal", functions: ["Semantic processing", "Visual processing"], mni: "(-54, -46, -4)", relatedFunctions: ["Language", "Vision", "Emotions"], relatedDisorders: ["Alzheimer's Disease", "Schizophrenia", "Epilepsy"] },
-      { name: "Inferior Temporal Gyrus", aliases: ["ITG", "inferior temporal"], brodmann: ["BA 20"], lobe: "Temporal", functions: ["Visual object recognition", "Semantic memory"], mni: "(-54, -60, -16)", relatedFunctions: ["Vision", "Language", "Memory"], relatedDisorders: ["Alzheimer's Disease", "Epilepsy"] },
-      { name: "Fusiform Gyrus", aliases: ["fusiform face area", "FFA", "ventral temporal"], brodmann: ["BA 19", "BA 37"], lobe: "Temporal", functions: ["Face recognition", "Visual word form", "Object recognition"], mni: "(-40, -48, -20)", relatedFunctions: ["Face", "Reading", "Vision"], relatedDisorders: ["Autism", "Alzheimer's Disease"] },
-      { name: "Transverse Temporal Gyrus", aliases: ["Heschl's gyrus", "primary auditory", "A1", "BA 41"], brodmann: ["BA 41", "BA 42"], lobe: "Temporal", functions: ["Primary auditory cortex", "Frequency mapping"], mni: "(-46, -22, 10)", relatedFunctions: ["Hearing", "Sound"], relatedDisorders: ["Schizophrenia", "Autism"] },
-      { name: "Temporal Pole", aliases: ["anterior temporal lobe", "ATL"], brodmann: ["BA 38"], lobe: "Temporal", functions: ["Semantic processing", "Social cognition", "Theory of mind"], mni: "(-44, 12, -24)", relatedFunctions: ["Language", "Theory of Mind", "Emotions"], relatedDisorders: ["Alzheimer's Disease", "Autism", "Epilepsy"] },
-      { name: "Parahippocampal Gyrus", aliases: ["parahippocampal", "PHG"], brodmann: ["BA 28", "BA 34", "BA 35", "BA 36"], lobe: "Temporal", functions: ["Scene processing", "Memory encoding", "Place recognition"], mni: "(-20, -28, -12)", relatedFunctions: ["Memory", "Navigation", "Vision"], relatedDisorders: ["Alzheimer's Disease", "PTSD", "Epilepsy", "Schizophrenia"] },
+      { name: "Supramarginal Gyrus", aliases: ["SMG", "BA 40"], brodmann: ["BA 40"], lobe: "Parietal", functions: ["Phonological processing", "Language"], mni: "(-56, -40, 36)", mniSource: "atlas", relatedFunctions: ["Language", "Reading"], relatedDisorders: ["Stroke", "Autism", "Schizophrenia"] },
+      { name: "Angular Gyrus", aliases: ["AG", "BA 39"], brodmann: ["BA 39"], lobe: "Parietal", functions: ["Semantic processing", "Default mode"], mni: "(-50, -56, 30)", mniSource: "atlas", relatedFunctions: ["Language", "Reading", "Default Mode"], relatedDisorders: ["Alzheimer's Disease", "Stroke", "Schizophrenia"] },
+      { name: "Precuneus", aliases: ["medial parietal", "precuneal cortex"], brodmann: ["BA 7", "BA 31"], lobe: "Parietal", functions: ["Self-referential processing", "Episodic memory", "Spatial processing"], mni: "(-8, -60, 38)", mniSource: "atlas", relatedFunctions: ["Default Mode", "Memory", "Spatial"], relatedDisorders: ["Alzheimer's Disease", "Depression (MDD)", "Schizophrenia"] },
+      { name: "Posterior Cingulate Cortex", aliases: ["PCC", "medial parietal cortex"], brodmann: ["BA 23", "BA 31"], lobe: "Limbic", functions: ["Autobiographical memory", "Default mode"], mni: "(-4, -38, 30)", mniSource: "atlas", relatedFunctions: ["Default Mode", "Memory"], relatedDisorders: ["Alzheimer's Disease", "Depression (MDD)", "ADHD"] },
+      { name: "Superior Temporal Gyrus", aliases: ["STG", "superior temporal", "Wernicke's area", "wernickes area", "Wernicke area", "posterior STG"], brodmann: ["BA 22", "BA 42", "BA 38"], lobe: "Temporal", functions: ["Auditory processing", "Theory of mind", "Language", "Language comprehension"], mni: "(-60, -22, 0)", mniSource: "atlas", relatedFunctions: ["Hearing", "Sound", "Theory of Mind", "Language"], relatedDisorders: ["Schizophrenia", "Autism", "Stroke", "Epilepsy"] },
+      { name: "Middle Temporal Gyrus", aliases: ["MTG", "middle temporal"], brodmann: ["BA 20", "BA 21", "BA 37"], lobe: "Temporal", functions: ["Semantic processing", "Visual processing"], mni: "(-60, -32, -10)", mniSource: "atlas", relatedFunctions: ["Language", "Vision", "Emotions"], relatedDisorders: ["Alzheimer's Disease", "Schizophrenia", "Epilepsy"] },
+      { name: "Inferior Temporal Gyrus", aliases: ["ITG", "inferior temporal"], brodmann: ["BA 20"], lobe: "Temporal", functions: ["Visual object recognition", "Semantic memory"], mni: "(-52, -34, -24)", mniSource: "atlas", relatedFunctions: ["Vision", "Language", "Memory"], relatedDisorders: ["Alzheimer's Disease", "Epilepsy"] },
+      { name: "Fusiform Gyrus", aliases: ["fusiform face area", "FFA", "ventral temporal"], brodmann: ["BA 19", "BA 37"], lobe: "Temporal", functions: ["Face recognition", "Visual word form", "Object recognition"], mni: "(-34, -54, -16)", mniSource: "atlas", relatedFunctions: ["Face", "Reading", "Vision"], relatedDisorders: ["Autism", "Alzheimer's Disease"] },
+      { name: "Transverse Temporal Gyrus", aliases: ["Heschl's gyrus", "primary auditory", "A1", "BA 41"], brodmann: ["BA 41", "BA 42"], lobe: "Temporal", functions: ["Primary auditory cortex", "Frequency mapping"], mni: "(-46, -20, 8)", mniSource: "atlas", relatedFunctions: ["Hearing", "Sound"], relatedDisorders: ["Schizophrenia", "Autism"] },
+      { name: "Temporal Pole", aliases: ["anterior temporal lobe", "ATL"], brodmann: ["BA 38"], lobe: "Temporal", functions: ["Semantic processing", "Social cognition", "Theory of mind"], mni: "(-40, 12, -30)", mniSource: "atlas", relatedFunctions: ["Language", "Theory of Mind", "Emotions"], relatedDisorders: ["Alzheimer's Disease", "Autism", "Epilepsy"] },
+      { name: "Parahippocampal Gyrus", aliases: ["parahippocampal", "PHG"], brodmann: ["BA 28", "BA 34", "BA 35", "BA 36"], lobe: "Temporal", functions: ["Scene processing", "Memory encoding", "Place recognition"], mni: "(-22, -18, -26)", mniSource: "atlas", relatedFunctions: ["Memory", "Navigation", "Vision"], relatedDisorders: ["Alzheimer's Disease", "PTSD", "Epilepsy", "Schizophrenia"] },
       { name: "Entorhinal Cortex", aliases: ["entorhinal", "EC", "BA 28"], brodmann: ["BA 28"], lobe: "Temporal", functions: ["Memory encoding", "Spatial processing", "Grid cells"], mni: "(-26, -14, -24)", relatedFunctions: ["Memory", "Navigation"], relatedDisorders: ["Alzheimer's Disease", "Epilepsy"] },
-      { name: "Calcarine Sulcus", aliases: ["primary visual cortex", "V1", "BA 17", "striate cortex"], brodmann: ["BA 17"], lobe: "Occipital", functions: ["Primary visual processing", "Retinotopic mapping"], mni: "(-8, -80, 6)", relatedFunctions: ["Vision", "Spatial"], relatedDisorders: ["Stroke", "Migraine"] },
-      { name: "Cuneus", aliases: ["cuneus", "medial occipital"], brodmann: ["BA 18", "BA 19"], lobe: "Occipital", functions: ["Visual processing", "Color processing"], mni: "(-12, -84, 24)", relatedFunctions: ["Vision"], relatedDisorders: ["Migraine", "Stroke"] },
-      { name: "Lingual Gyrus", aliases: ["lingual", "medial occipital"], brodmann: ["BA 17", "BA 18", "BA 19"], lobe: "Occipital", functions: ["Visual word recognition", "Color perception"], mni: "(-14, -72, -6)", relatedFunctions: ["Vision", "Reading", "Color"], relatedDisorders: ["Stroke", "Migraine"] },
-      { name: "Lateral Occipital Cortex", aliases: ["LOC", "visual processing"], brodmann: ["BA 19", "BA 37"], lobe: "Occipital", functions: ["Object recognition", "Visual processing"], mni: "(-48, -76, -8)", relatedFunctions: ["Vision", "Face"], relatedDisorders: ["Stroke", "Migraine"] },
-      { name: "Anterior Insula", aliases: ["aI", "anterior insular cortex"], brodmann: ["BA 13", "BA 14", "BA 15"], lobe: "Insular", functions: ["Interoception", "Emotion processing", "Social cognition"], mni: "(-32, 20, 8)", relatedFunctions: ["Aversive", "Emotions", "Pain", "Reward"], relatedDisorders: ["Anxiety Disorders", "PTSD", "Substance Use Disorders", "Chronic Pain", "Schizophrenia", "OCD"] },
+      { name: "Calcarine Sulcus", aliases: ["primary visual cortex", "V1", "BA 17", "striate cortex"], brodmann: ["BA 17"], lobe: "Occipital", functions: ["Primary visual processing", "Retinotopic mapping", "V1 spans both banks: cuneus above, lingual gyrus below"], mni: "(-10, -74, 8)", mniSource: "atlas", relatedFunctions: ["Vision", "Spatial"], relatedDisorders: ["Stroke", "Migraine"] },
+      { name: "Cuneus", aliases: ["cuneus", "medial occipital"], brodmann: ["BA 18", "BA 19"], lobe: "Occipital", functions: ["Early visual processing", "Lower visual field (V1/V2 above the calcarine sulcus)"], mni: "(-8, -80, 28)", mniSource: "atlas", relatedFunctions: ["Vision"], relatedDisorders: ["Migraine", "Stroke"] },
+      { name: "Lingual Gyrus", aliases: ["lingual", "medial occipital"], brodmann: ["BA 17", "BA 18", "BA 19"], lobe: "Occipital", functions: ["Early visual processing", "Upper visual field", "Colour perception (ventral V4 nearby)"], mni: "(-12, -66, -6)", mniSource: "atlas", relatedFunctions: ["Vision", "Reading", "Color"], relatedDisorders: ["Stroke", "Migraine"] },
+      { name: "Lateral Occipital Cortex", aliases: ["LOC", "visual processing"], brodmann: ["BA 19", "BA 37"], lobe: "Occipital", functions: ["Object recognition", "Visual processing"], mni: "(-46, -76, -2)", mniSource: "atlas", relatedFunctions: ["Vision", "Face"], relatedDisorders: ["Stroke", "Migraine"] },
+      { name: "Anterior Insula", aliases: ["aI", "anterior insular cortex"], brodmann: ["BA 13"], lobe: "Insular", functions: ["Interoception", "Emotion processing", "Social cognition"], mni: "(-32, 20, 8)", relatedFunctions: ["Aversive", "Emotions", "Pain", "Reward"], relatedDisorders: ["Anxiety Disorders", "PTSD", "Substance Use Disorders", "Chronic Pain", "Schizophrenia", "OCD"] },
       { name: "Posterior Insula", aliases: ["pI", "posterior insular"], brodmann: ["BA 13"], lobe: "Insular", functions: ["Somatosensory processing", "Pain", "Interoception"], mni: "(-40, -22, 18)", relatedFunctions: ["Pain", "Touch", "Arousal"], relatedDisorders: ["Chronic Pain", "Migraine", "Stroke"] },
       { name: "Hippocampus - CA1", aliases: ["CA1", "Ammon's horn"], brodmann: [], lobe: "Temporal", functions: ["Episodic memory", "Contextual memory"], mni: "(-24, -14, -12)", relatedFunctions: ["Memory", "Navigation", "Emotions"], relatedDisorders: ["Alzheimer's Disease", "PTSD", "Depression (MDD)", "Schizophrenia", "Epilepsy"] },
       { name: "Hippocampus - CA3", aliases: ["CA3", "Ammon's horn"], brodmann: [], lobe: "Temporal", functions: ["Pattern separation", "Memory consolidation"], mni: "(-22, -16, -10)", relatedFunctions: ["Memory"], relatedDisorders: ["Alzheimer's Disease", "Depression (MDD)", "Epilepsy", "Schizophrenia"] },
@@ -1975,19 +2157,19 @@
       { name: "Hippocampus - Subiculum", aliases: ["subiculum", "subicular complex"], brodmann: [], lobe: "Temporal", functions: ["Memory consolidation", "Episodic memory"], mni: "(-18, -20, -6)", relatedFunctions: ["Memory", "Navigation"], relatedDisorders: ["Alzheimer's Disease", "PTSD", "Schizophrenia"] },
       { name: "Amygdala - Basolateral", aliases: ["BLA", "basolateral amygdala"], brodmann: [], lobe: "Temporal", functions: ["Fear learning", "Emotional memory", "Reward"], mni: "(-22, -6, -16)", relatedFunctions: ["Fear", "Emotions", "Reward", "Memory"], relatedDisorders: ["Anxiety Disorders", "PTSD", "Depression (MDD)", "Autism", "Bipolar Disorder"] },
       { name: "Amygdala - Central", aliases: ["CeA", "central amygdala"], brodmann: [], lobe: "Temporal", functions: ["Fear response", "Threat detection"], mni: "(-18, -8, -16)", relatedFunctions: ["Fear", "Aversive", "Emotions"], relatedDisorders: ["Anxiety Disorders", "PTSD", "Substance Use Disorders"] },
-      { name: "Caudate Nucleus", aliases: ["caudate", "head of caudate"], brodmann: [], lobe: "Subcortical", functions: ["Reward learning", "Habit formation", "Attention"], mni: "(-12, 16, 12)", relatedFunctions: ["Reward", "Attention", "Movement"], relatedDisorders: ["ADHD", "OCD", "Tourette's Syndrome", "Huntington's Disease", "Schizophrenia"] },
-      { name: "Putamen", aliases: ["putamen", "dorsolateral striatum"], brodmann: [], lobe: "Subcortical", functions: ["Motor learning", "Action selection"], mni: "(-26, 6, 4)", relatedFunctions: ["Movement", "Reward"], relatedDisorders: ["Parkinson's Disease", "Huntington's Disease", "OCD", "Tourette's Syndrome"] },
+      { name: "Caudate Nucleus", aliases: ["caudate", "head of caudate"], brodmann: [], lobe: "Subcortical", functions: ["Reward learning", "Habit formation", "Attention"], mni: "(-12, 10, 10)", mniSource: "atlas", relatedFunctions: ["Reward", "Attention", "Movement"], relatedDisorders: ["ADHD", "OCD", "Tourette's Syndrome", "Huntington's Disease", "Schizophrenia"] },
+      { name: "Putamen", aliases: ["putamen", "dorsolateral striatum"], brodmann: [], lobe: "Subcortical", functions: ["Motor learning", "Action selection"], mni: "(-24, 0, 0)", mniSource: "atlas", relatedFunctions: ["Movement", "Reward"], relatedDisorders: ["Parkinson's Disease", "Huntington's Disease", "OCD", "Tourette's Syndrome"] },
       { name: "Globus Pallidus - External", aliases: ["GPe", "external globus pallidus"], brodmann: [], lobe: "Subcortical", functions: ["Motor control", "Inhibition"], mni: "(-18, -4, 2)", relatedFunctions: ["Movement"], relatedDisorders: ["Parkinson's Disease", "Huntington's Disease"] },
       { name: "Globus Pallidus - Internal", aliases: ["GPi", "internal globus pallidus"], brodmann: [], lobe: "Subcortical", functions: ["Motor output", "Movement control"], mni: "(-14, -4, 0)", relatedFunctions: ["Movement"], relatedDisorders: ["Parkinson's Disease", "Huntington's Disease"] },
-      { name: "Nucleus Accumbens", aliases: ["NAc", "ventral striatum", "reward center"], brodmann: [], lobe: "Subcortical", functions: ["Reward anticipation", "Motivation", "Addiction"], mni: "(-10, 12, -8)", relatedFunctions: ["Reward", "Addiction", "Emotions", "Pleasant"], relatedDisorders: ["Substance Use Disorders", "Depression (MDD)", "ADHD", "Schizophrenia"] },
+      { name: "Nucleus Accumbens", aliases: ["NAc", "ventral striatum", "reward center"], brodmann: [], lobe: "Subcortical", functions: ["Reward anticipation", "Motivation", "Addiction"], mni: "(-10, 12, -8)", mniSource: "atlas", relatedFunctions: ["Reward", "Addiction", "Emotions", "Pleasant"], relatedDisorders: ["Substance Use Disorders", "Depression (MDD)", "ADHD", "Schizophrenia"] },
       { name: "Thalamus - Anterior", aliases: ["anterior thalamus", "ATh"], brodmann: [], lobe: "Subcortical", functions: ["Memory integration", "Attention"], mni: "(-12, -4, 8)", relatedFunctions: ["Memory", "Attention"], relatedDisorders: ["Alzheimer's Disease", "Depression (MDD)", "Epilepsy"] },
       { name: "Thalamus - Mediodorsal", aliases: ["MD", "mediodorsal nucleus"], brodmann: [], lobe: "Subcortical", functions: ["Cognitive function", "Executive control"], mni: "(-8, -12, 8)", relatedFunctions: ["Attention", "Decision Making"], relatedDisorders: ["Schizophrenia", "Substance Use Disorders", "Depression (MDD)"] },
       { name: "Thalamus - VL/VA", aliases: ["VL", "ventral lateral", "VA", "ventral anterior"], brodmann: [], lobe: "Subcortical", functions: ["Motor relay", "Movement planning"], mni: "(-12, -12, 10)", relatedFunctions: ["Movement", "Tapping"], relatedDisorders: ["Parkinson's Disease", "Epilepsy", "Cerebral Palsy"] },
       { name: "Thalamus - VPL", aliases: ["VPL", "ventral posterolateral"], brodmann: [], lobe: "Subcortical", functions: ["Somatosensory relay", "Touch processing"], mni: "(-14, -20, 12)", relatedFunctions: ["Touch", "Pain"], relatedDisorders: ["Chronic Pain", "Stroke", "MS"] },
       { name: "Thalamus - VPM", aliases: ["VPM", "ventral posteromedial"], brodmann: [], lobe: "Subcortical", functions: ["Facial sensory relay", "Touch"], mni: "(-12, -22, 8)", relatedFunctions: ["Touch", "Face"], relatedDisorders: ["Migraine", "Chronic Pain"] },
       { name: "Thalamus - Pulvinar", aliases: ["pulvinar", "pulvinar nucleus"], brodmann: [], lobe: "Subcortical", functions: ["Visuospatial processing", "Attention"], mni: "(-16, -28, 12)", relatedFunctions: ["Vision", "Spatial", "Attention"], relatedDisorders: ["Schizophrenia", "Autism", "Stroke"] },
-      { name: "Thalamus - LGN", aliases: ["lateral geniculate nucleus", "LGN"], brodmann: [], lobe: "Subcortical", functions: ["Visual relay", "Vision"], mni: "(-20, -28, 4)", relatedFunctions: ["Vision"], relatedDisorders: ["MS", "Stroke"] },
-      { name: "Thalamus - MGN", aliases: ["medial geniculate nucleus", "MGN"], brodmann: [], lobe: "Subcortical", functions: ["Auditory relay", "Hearing"], mni: "(-16, -28, 6)", relatedFunctions: ["Hearing", "Sound"], relatedDisorders: ["Schizophrenia", "Autism"] },
+      { name: "Thalamus - LGN", aliases: ["lateral geniculate nucleus", "LGN"], brodmann: [], lobe: "Subcortical", functions: ["Visual relay", "Vision"], mni: "(-22, -24, -6)", relatedFunctions: ["Vision"], relatedDisorders: ["MS", "Stroke"] },
+      { name: "Thalamus - MGN", aliases: ["medial geniculate nucleus", "MGN"], brodmann: [], lobe: "Subcortical", functions: ["Auditory relay", "Hearing"], mni: "(-15, -25, -6)", relatedFunctions: ["Hearing", "Sound"], relatedDisorders: ["Schizophrenia", "Autism"] },
       { name: "Hypothalamus", aliases: ["hypothalamus", "anterior hypothalamus"], brodmann: [], lobe: "Subcortical", functions: ["Homeostasis", "Appetite", "Sleep regulation", "Autonomic control"], mni: "(-8, -2, -10)", relatedFunctions: ["Food", "Sleep", "Arousal", "Heart Rate"], relatedDisorders: ["Depression (MDD)", "Sleep Disorders", "Eating Disorders", "Substance Use Disorders"] },
       { name: "Substantia Nigra", aliases: ["SN", "substantia nigra"], brodmann: [], lobe: "Midbrain", functions: ["Dopamine production", "Motor control"], mni: "(-10, -18, -8)", relatedFunctions: ["Movement", "Reward"], relatedDisorders: ["Parkinson's Disease", "Huntington's Disease", "Substance Use Disorders"] },
       { name: "Ventral Tegmental Area", aliases: ["VTA", "ventral tegmentum"], brodmann: [], lobe: "Midbrain", functions: ["Dopamine production", "Reward", "Motivation"], mni: "(-8, -16, -8)", relatedFunctions: ["Reward", "Addiction", "Pleasant"], relatedDisorders: ["Substance Use Disorders", "Depression (MDD)", "ADHD", "Schizophrenia"] },
@@ -1997,7 +2179,7 @@
       { name: "Periaqueductal Gray", aliases: ["PAG", "central gray"], brodmann: [], lobe: "Midbrain", functions: ["Pain modulation", "Fear response", "Autonomic control"], mni: "(-2, -28, -4)", relatedFunctions: ["Pain", "Fear", "Aversive", "Arousal"], relatedDisorders: ["PTSD", "Chronic Pain", "Migraine", "Anxiety Disorders"] },
       { name: "Locus Coeruleus", aliases: ["LC", "noradrenergic system"], brodmann: [], lobe: "Brainstem", functions: ["Norepinephrine production", "Arousal", "Attention"], mni: "(-2, -36, -24)", relatedFunctions: ["Arousal", "Attention"], relatedDisorders: ["ADHD", "Anxiety Disorders", "PTSD", "Depression (MDD)", "Alzheimer's Disease"] },
       { name: "Raphe Nuclei", aliases: ["raphe", "serotonergic system"], brodmann: [], lobe: "Brainstem", functions: ["Serotonin production", "Mood regulation", "Sleep"], mni: "(-2, -28, -16)", relatedFunctions: ["Sleep", "Emotions", "Arousal"], relatedDisorders: ["Depression (MDD)", "Anxiety Disorders", "Sleep Disorders", "Substance Use Disorders"] },
-      { name: "Nucleus Tractus Solitarius", aliases: ["NTS", "solitary nucleus"], brodmann: [], lobe: "Brainstem", functions: ["Taste processing", "Autonomic relay", "Interoception"], mni: "(-2, -34, -26)", relatedFunctions: ["Heart Rate", "Food"], relatedDisorders: ["Migraine", "Eating Disorders"] },
+      { name: "Nucleus Tractus Solitarius", aliases: ["NTS", "solitary nucleus"], brodmann: [], lobe: "Brainstem", functions: ["Taste processing", "Autonomic relay", "Interoception"], mni: "(-4, -44, -48)", relatedFunctions: ["Heart Rate", "Food"], relatedDisorders: ["Migraine", "Eating Disorders"] },
       { name: "Bed Nucleus Stria Terminalis", aliases: ["BNST", "extended amygdala"], brodmann: [], lobe: "Subcortical", functions: ["Anxiety processing", "Sustained fear"], mni: "(-10, -4, -4)", relatedFunctions: ["Fear", "Aversive", "Anxiety"], relatedDisorders: ["PTSD", "Anxiety Disorders", "Substance Use Disorders"] },
       { name: "Cerebellum - Vermis", aliases: ["cerebellar vermis", "midline cerebellum"], brodmann: [], lobe: "Cerebellum", functions: ["Timing", "Balance", "Coordination"], mni: "(-2, -72, -20)", relatedFunctions: ["Movement", "Tapping", "Eye Movements"], relatedDisorders: ["Autism", "Cerebral Palsy", "Stroke"] },
       { name: "Cerebellum - Dentate Nucleus", aliases: ["dentate nucleus", "cerebellar output"], brodmann: [], lobe: "Cerebellum", functions: ["Motor timing", "Coordination"], mni: "(-16, -54, -26)", relatedFunctions: ["Movement", "Tapping"], relatedDisorders: ["Stroke", "Parkinson's Disease", "MS"] },
@@ -2010,12 +2192,12 @@
     // DATA: DISORDERS (26 total)
     // ============================================================
     const DISORDERS = [
-      { name: "ADHD", aliases: ["attention deficit hyperactivity disorder", "attention deficit", "ADD", "hyperactivity", "inattention", "ADHD"], affectedRegions: ["PFC", "ACC", "caudate", "cerebellum", "dlPFC", "ventral striatum"], affectedFunctions: ["Attention", "Decision Making", "Reward", "Movement"], keyGenes: ["DRD4", "DAT1", "SLC6A3", "COMT", "SNAP25"], treatments: ["stimulants", "methylphenidate", "amphetamine", "atomoxetine", "behavioral therapy"] },
+      { name: "ADHD", aliases: ["attention deficit hyperactivity disorder", "attention deficit", "ADD", "hyperactivity", "inattention", "ADHD"], affectedRegions: ["PFC", "ACC", "caudate", "cerebellum", "dlPFC", "ventral striatum"], affectedFunctions: ["Attention", "Decision Making", "Reward", "Movement"], keyGenes: ["DRD4", "SLC6A3", "COMT", "SNAP25"], treatments: ["stimulants", "methylphenidate", "amphetamine", "atomoxetine", "behavioral therapy"] },
       { name: "Alzheimer's Disease", aliases: ["Alzheimer", "AD", "dementia", "cognitive decline", "memory loss"], affectedRegions: ["hippocampus", "entorhinal cortex", "temporal lobe", "parietal lobe"], affectedFunctions: ["Memory", "Default Mode", "Navigation", "Language"], keyGenes: ["APP", "PSEN1", "PSEN2", "MAPT", "APOE"], treatments: ["cholinesterase inhibitors", "memantine", "cognitive training", "supportive care"] },
       { name: "ALS", aliases: ["amyotrophic lateral sclerosis", "Lou Gehrig's disease", "motor neuron disease"], affectedRegions: ["motor cortex", "corticospinal tract", "spinal cord"], affectedFunctions: ["Movement", "Speech"], keyGenes: ["SOD1", "TARDBP", "FUS", "C9orf72"], treatments: ["riluzole", "edaravone", "supportive care", "ventilation"] },
       { name: "Anxiety Disorders", aliases: ["generalized anxiety", "GAD", "social anxiety", "panic disorder", "anxiety"], affectedRegions: ["amygdala", "insula", "PFC", "ACC"], affectedFunctions: ["Fear", "Aversive", "Arousal"], keyGenes: ["GAD2", "GRIN2B", "SLC6A4", "BDNF"], treatments: ["SSRIs", "SNRIs", "benzodiazepines", "cognitive behavioral therapy"] },
       { name: "Autism", aliases: ["autism spectrum disorder", "ASD", "autistic", "asperger"], affectedRegions: ["amygdala", "cerebellum", "PFC", "STS"], affectedFunctions: ["Theory of Mind", "Face", "Sound", "Social cognition"], keyGenes: ["CNTNAP2", "SHANK3", "PTEN", "TSC1", "TSC2"], treatments: ["behavioral therapy", "social skills training", "medication for comorbidities"] },
-      { name: "Bipolar Disorder", aliases: ["bipolar", "manic depression", "bipolar I", "bipolar II"], affectedRegions: ["striatum", "amygdala", "PFC", "insula"], affectedFunctions: ["Emotions", "Reward", "Pleasant", "Decision Making"], keyGenes: ["CACNA1C", "ODZ4", "ANK3", "DGKH"], treatments: ["mood stabilizers", "lithium", "antipsychotics", "psychotherapy"] },
+      { name: "Bipolar Disorder", aliases: ["bipolar", "manic depression", "bipolar I", "bipolar II"], affectedRegions: ["striatum", "amygdala", "PFC", "insula"], affectedFunctions: ["Emotions", "Reward", "Pleasant", "Decision Making"], keyGenes: ["CACNA1C", "TENM4", "ANK3", "DGKH"], treatments: ["mood stabilizers", "lithium", "antipsychotics", "psychotherapy"] },
       { name: "Brain Cancer", aliases: ["brain tumor", "glioma", "glioblastoma", "meningioma", "CNS tumor"], affectedRegions: ["various", "depends on location", "motor cortex", "language areas"], affectedFunctions: ["variable", "motor deficits", "cognitive impairment"], keyGenes: ["TP53", "EGFR", "PDGFRA", "IDH1"], treatments: ["surgery", "chemotherapy", "radiation", "targeted therapy"] },
       { name: "Cerebral Palsy", aliases: ["CP", "cerebral palsy", "spasticity"], affectedRegions: ["motor cortex", "basal ganglia", "cerebellum"], affectedFunctions: ["Movement", "Tapping", "Eye Movements"], keyGenes: ["genetic", "environmental factors"], treatments: ["physical therapy", "occupational therapy", "medication", "surgery"] },
       { name: "Chronic Pain", aliases: ["chronic pain syndrome", "fibromyalgia", "persistent pain", "pain disorder"], affectedRegions: ["insula", "ACC", "PFC", "thalamus"], affectedFunctions: ["Pain", "Emotions", "Arousal"], keyGenes: ["SCN9A", "OPRM1", "COMT"], treatments: ["analgesics", "antidepressants", "therapy", "mindfulness"] },
@@ -2027,10 +2209,10 @@
       { name: "Migraine", aliases: ["migraine headache", "hemiplegic migraine", "cluster headache"], affectedRegions: ["cortex", "brainstem", "TG system"], affectedFunctions: ["Vision", "Pain", "Arousal"], keyGenes: ["CACNA1A", "ATP1A2", "SCN1A"], treatments: ["triptans", "preventive agents", "NSAIDs", "lifestyle modification"] },
       { name: "MS", aliases: ["multiple sclerosis", "MS"], affectedRegions: ["white matter", "cortex", "brainstem"], affectedFunctions: ["Movement", "Vision", "Sensation", "Cognition"], keyGenes: ["HLA genes", "IL7R", "TNFSF14"], treatments: ["disease-modifying therapies", "immunosuppressants", "symptom management"] },
       { name: "OCD", aliases: ["obsessive-compulsive disorder", "obsessions", "compulsions"], affectedRegions: ["OFC", "striatum", "ACC", "anterior insula"], affectedFunctions: ["Fear", "Decision Making", "Attention"], keyGenes: ["SLC1A1", "COMT", "GRIN2B"], treatments: ["SSRIs", "cognitive behavioral therapy", "exposure therapy"] },
-      { name: "Parkinson's Disease", aliases: ["Parkinson", "PD", "parkinsonism"], affectedRegions: ["substantia nigra", "striatum", "basal ganglia"], affectedFunctions: ["Movement", "Reward", "Emotions"], keyGenes: ["SNCA", "PARK2", "PINK1", "DJ1", "LRRK2"], treatments: ["levodopa", "dopamine agonists", "deep brain stimulation"] },
+      { name: "Parkinson's Disease", aliases: ["Parkinson", "PD", "parkinsonism"], affectedRegions: ["substantia nigra", "striatum", "basal ganglia"], affectedFunctions: ["Movement", "Reward", "Emotions"], keyGenes: ["SNCA", "PRKN", "PINK1", "PARK7", "LRRK2"], treatments: ["levodopa", "dopamine agonists", "deep brain stimulation"] },
       { name: "PTSD", aliases: ["post-traumatic stress disorder", "trauma", "PTSD"], affectedRegions: ["amygdala", "vmPFC", "hippocampus", "insula"], affectedFunctions: ["Fear", "Memory", "Emotions", "Arousal"], keyGenes: ["FKBP5", "BDNF", "SLC6A4"], treatments: ["trauma-focused therapy", "SSRIs", "prazosin", "EMDR"] },
       { name: "Schizophrenia", aliases: ["schizophrenia", "psychosis", "psychotic disorder"], affectedRegions: ["PFC", "striatum", "temporal lobe"], affectedFunctions: ["Attention", "Language", "Theory of Mind"], keyGenes: ["DTNBP1", "NRG1", "COMT", "DISC1", "ZNF804A"], treatments: ["antipsychotics", "psychosocial therapy", "family support"] },
-      { name: "Sleep Disorders", aliases: ["insomnia", "sleep apnea", "narcolepsy", "RLS", "sleep disorder"], affectedRegions: ["hypothalamus", "brainstem", "basal forebrain"], affectedFunctions: ["Sleep", "Arousal"], keyGenes: ["HCRT", "OREXIN", "PER2", "CLOCK"], treatments: ["sleep hygiene", "CBT-I", "PAP therapy", "stimulants"] },
+      { name: "Sleep Disorders", aliases: ["insomnia", "sleep apnea", "narcolepsy", "RLS", "sleep disorder"], affectedRegions: ["hypothalamus", "brainstem", "basal forebrain"], affectedFunctions: ["Sleep", "Arousal"], keyGenes: ["HCRT", "PER2", "CLOCK"], treatments: ["sleep hygiene", "CBT-I", "PAP therapy", "stimulants"] },
       { name: "Spinal Cord Injury", aliases: ["SCI", "paraplegia", "tetraplegia", "spinal injury"], affectedRegions: ["spinal cord", "motor pathways"], affectedFunctions: ["Movement", "Touch", "Pain"], keyGenes: ["none specific"], treatments: ["rehabilitation", "pain management", "mobility aids"] },
       { name: "Stroke", aliases: ["cerebrovascular accident", "CVA", "ischemic stroke", "hemorrhagic stroke"], affectedRegions: ["variable", "depends on location"], affectedFunctions: ["variable", "motor", "language", "sensory"], keyGenes: ["none specific"], treatments: ["thrombolytics", "thrombectomy", "rehabilitation"] },
       { name: "Substance Use Disorders", aliases: ["addiction", "substance abuse", "alcohol use disorder", "opioid use disorder"], affectedRegions: ["striatum", "PFC", "insula", "amygdala"], affectedFunctions: ["Addiction", "Reward", "Decision Making"], keyGenes: ["DRD2", "COMT", "OPRM1", "SLC6A4"], treatments: ["behavioral therapy", "medication-assisted treatment", "support groups"] },
@@ -2044,29 +2226,44 @@
     const GENE_CATEGORIES = [
       { category: "Alzheimer Disease", genes: ["APP", "PSEN1", "PSEN2", "MAPT", "APOE", "TREM2", "CLU", "BIN1", "SORL1"], relatedDisorders: ["Alzheimer's Disease"], relatedFunctions: ["Memory", "Default Mode", "Navigation"] },
       { category: "Autism", genes: ["CNTNAP2", "SHANK3", "PTEN", "TSC1", "TSC2", "NLGN3", "NLGN4", "MECP2"], relatedDisorders: ["Autism"], relatedFunctions: ["Theory of Mind", "Face", "Sound"] },
-      { category: "Depression", genes: ["SLC6A4", "BDNF", "TPH2", "CREB1", "GCR", "FKBP5"], relatedDisorders: ["Depression (MDD)", "PTSD", "Anxiety Disorders"], relatedFunctions: ["Emotions", "Sleep", "Reward"] },
+      { category: "Depression", genes: ["SLC6A4", "BDNF", "TPH2", "CREB1", "NR3C1", "FKBP5"], relatedDisorders: ["Depression (MDD)", "PTSD", "Anxiety Disorders"], relatedFunctions: ["Emotions", "Sleep", "Reward"] },
       { category: "Epilepsy", genes: ["SCN1A", "SCN1B", "GABRG2", "PCDH19", "SYN1", "GRIN2A"], relatedDisorders: ["Epilepsy"], relatedFunctions: ["Arousal", "Movement"] },
       { category: "Huntington", genes: ["HTT"], relatedDisorders: ["Huntington's Disease"], relatedFunctions: ["Movement", "Emotions"] },
-      { category: "Parkinson", genes: ["SNCA", "PARK2", "PINK1", "DJ1", "LRRK2", "VPS35"], relatedDisorders: ["Parkinson's Disease"], relatedFunctions: ["Movement", "Reward"] },
+      { category: "Parkinson", genes: ["SNCA", "PRKN", "PINK1", "PARK7", "LRRK2", "VPS35"], relatedDisorders: ["Parkinson's Disease"], relatedFunctions: ["Movement", "Reward"] },
       { category: "Schizophrenia", genes: ["DTNBP1", "NRG1", "COMT", "DISC1", "ZNF804A", "GRIN2A"], relatedDisorders: ["Schizophrenia"], relatedFunctions: ["Attention", "Language", "Theory of Mind"] },
-      { category: "Neurotransmitter - Dopamine", genes: ["DRD1", "DRD2", "DRD3", "DRD4", "DRD5", "TH", "COMT", "MAO", "MAOA", "MAOB", "DAT1", "SLC6A3"], relatedDisorders: ["ADHD", "Parkinson's Disease", "Schizophrenia", "Bipolar Disorder"], relatedFunctions: ["Reward", "Movement", "Attention", "Addiction"] },
+      { category: "Neurotransmitter - Dopamine", genes: ["DRD1", "DRD2", "DRD3", "DRD4", "DRD5", "TH", "COMT", "MAOA", "MAOB", "SLC6A3"], relatedDisorders: ["ADHD", "Parkinson's Disease", "Schizophrenia", "Bipolar Disorder"], relatedFunctions: ["Reward", "Movement", "Attention", "Addiction"] },
       { category: "Neurotransmitter - Serotonin", genes: ["SLC6A4", "HTR1A", "HTR2A", "TPH2", "MAOA", "MAOB"], relatedDisorders: ["Depression (MDD)", "Anxiety Disorders", "OCD"], relatedFunctions: ["Emotions", "Sleep", "Aversive"] },
       { category: "Neurotransmitter - GABA", genes: ["GAD1", "GAD2", "GABRA1", "GABRA2", "GABRA3", "GABRA4", "GABRA5", "GABRA6", "GABRB1", "GABRB2", "GABRB3", "GABRG1", "GABRG2", "GABRG3"], relatedDisorders: ["Anxiety Disorders", "Epilepsy", "Sleep Disorders"], relatedFunctions: ["Arousal", "Fear", "Sleep"] },
-      { category: "Neurotransmitter - Glutamate", genes: ["GRIN1", "GRIN2A", "GRIN2B", "GRIN2C", "GRIN2D", "GRM1", "GRM2", "GRM3", "GRM4", "GRM5", "GRM6", "GRM7", "GRM8", "GRIA1", "GRIA2", "GRIA3", "GRIA4"], relatedDisorders: ["Schizophrenia", "ALS", "Epilepsy"], relatedFunctions: ["Learning", "Memory", "Synaptic plasticity"] },
+      { category: "Neurotransmitter - Glutamate", genes: ["GRIN1", "GRIN2A", "GRIN2B", "GRIN2C", "GRIN2D", "GRM1", "GRM2", "GRM3", "GRM4", "GRM5", "GRM6", "GRM7", "GRM8", "GRIA1", "GRIA2", "GRIA3", "GRIA4", "SLC17A7", "SLC17A6"], relatedDisorders: ["Schizophrenia", "ALS", "Epilepsy"], relatedFunctions: ["Learning", "Memory", "Synaptic plasticity"] },
       { category: "Neurotransmitter - Acetylcholine", genes: ["CHRNA4", "CHRNB2", "CHAT", "ACHE"], relatedDisorders: ["Parkinson's Disease", "Sleep Disorders"], relatedFunctions: ["Arousal", "Memory", "Attention"] },
-      { category: "Neurotransmitter - Norepinephrine", genes: ["DBH", "NET", "SLC6A2", "ADRA1A", "ADRA1B", "ADRB1", "ADRB2"], relatedDisorders: ["ADHD", "Anxiety Disorders", "PTSD"], relatedFunctions: ["Arousal", "Attention", "Aversive"] },
-      { category: "Bipolar Disorder", genes: ["CACNA1C", "ODZ4", "ANK3", "DGKH"], relatedDisorders: ["Bipolar Disorder"], relatedFunctions: ["Emotions", "Reward", "Pleasant", "Decision Making"] },
+      { category: "Neurotransmitter - Norepinephrine", genes: ["DBH", "SLC6A2", "ADRA1A", "ADRA1B", "ADRB1", "ADRB2"], relatedDisorders: ["ADHD", "Anxiety Disorders", "PTSD"], relatedFunctions: ["Arousal", "Attention", "Aversive"] },
+      { category: "Bipolar Disorder", genes: ["CACNA1C", "TENM4", "ANK3", "DGKH"], relatedDisorders: ["Bipolar Disorder"], relatedFunctions: ["Emotions", "Reward", "Pleasant", "Decision Making"] },
       { category: "ALS / Motor Neuron", genes: ["SOD1", "TARDBP", "FUS", "C9orf72"], relatedDisorders: ["ALS"], relatedFunctions: ["Movement", "Speech"] },
-      { category: "Pain & Opioid", genes: ["SCN9A", "OPRM1"], relatedDisorders: ["Chronic Pain", "Substance Use Disorders"], relatedFunctions: ["Pain", "Addiction", "Reward"] },
+      { category: "Pain & Opioid", genes: ["SCN9A", "OPRM1", "CNR1"], relatedDisorders: ["Chronic Pain", "Substance Use Disorders"], relatedFunctions: ["Pain", "Addiction", "Reward"] },
       { category: "Ion Channel - Calcium", genes: ["CACNA1A", "CACNA1C"], relatedDisorders: ["Migraine", "Epilepsy", "Bipolar Disorder"], relatedFunctions: ["Movement", "Pain", "Emotions"] },
-      { category: "ADHD", genes: ["DRD4", "DAT1", "SLC6A3", "COMT", "SNAP25"], relatedDisorders: ["ADHD"], relatedFunctions: ["Attention", "Decision Making", "Reward"] },
-      { category: "Circadian / Sleep", genes: ["HCRT", "OREXIN", "PER2", "CLOCK"], relatedDisorders: ["Sleep Disorders", "Narcolepsy"], relatedFunctions: ["Sleep", "Arousal"] },
+      { category: "ADHD", genes: ["DRD4", "SLC6A3", "COMT", "SNAP25"], relatedDisorders: ["ADHD"], relatedFunctions: ["Attention", "Decision Making", "Reward"] },
+      { category: "Circadian / Sleep", genes: ["HCRT", "PER2", "CLOCK"], relatedDisorders: ["Sleep Disorders", "Narcolepsy"], relatedFunctions: ["Sleep", "Arousal"] },
       { category: "OCD", genes: ["SLC1A1", "COMT", "GRIN2B"], relatedDisorders: ["OCD"], relatedFunctions: ["Fear", "Decision Making", "Attention"] },
-      { category: "Neurotransmitter - Neuropeptide", genes: ["NPY", "HCRT", "OREXIN"], relatedDisorders: ["Eating Disorders", "Anxiety Disorders", "Sleep Disorders"], relatedFunctions: ["Food", "Fear", "Arousal", "Sleep"] },
+      { category: "Neurotransmitter - Neuropeptide", genes: ["NPY", "HCRT", "OXT", "OXTR", "CRH", "POMC", "SST", "VIP", "PENK", "TAC1", "CCK"], relatedDisorders: ["Eating Disorders", "Anxiety Disorders", "Sleep Disorders"], relatedFunctions: ["Food", "Fear", "Arousal", "Sleep"] },
+      { category: "Stress / HPA Axis", genes: ["NR3C1", "FKBP5", "CRH", "POMC"], relatedDisorders: ["Depression (MDD)", "PTSD", "Anxiety Disorders"], relatedFunctions: ["Emotions", "Anxiety", "Aversive"] },
+      { category: "Social Bonding", genes: ["OXT", "OXTR"], relatedDisorders: ["Autism", "Anxiety Disorders"], relatedFunctions: ["Social", "Theory of Mind", "Emotions"] },
+      { category: "Learning & Plasticity", genes: ["BDNF", "CREB1", "ARC", "FOS", "GRIN1", "GRIN2B", "GRIA1"], relatedDisorders: ["Alzheimer's Disease", "Depression (MDD)"], relatedFunctions: ["Learning", "Memory", "Encoding"] },
+      { category: "Language & Speech", genes: ["FOXP2", "CNTNAP2"], relatedDisorders: ["Autism"], relatedFunctions: ["Speech", "Language", "Sentence"] },
+      { category: "Cell-Type Markers", genes: ["PVALB", "SST", "VIP", "GFAP", "SNAP25"], relatedDisorders: ["Schizophrenia", "Epilepsy", "Brain Cancer"], relatedFunctions: ["Memory", "Attention"] },
       { category: "Neuro-oncology", genes: ["TP53", "EGFR", "PDGFRA", "IDH1"], relatedDisorders: ["Brain Cancer"], relatedFunctions: ["variable"] },
       { category: "Multiple Sclerosis", genes: ["IL7R", "TNFSF14"], relatedDisorders: ["MS"], relatedFunctions: ["Movement", "Vision"] },
       { category: "Tourette Syndrome", genes: ["CNTNAP2", "IMMP2L"], relatedDisorders: ["Tourette's Syndrome"], relatedFunctions: ["Movement", "Attention"] },
-      { category: "Migraine", genes: ["CACNA1A", "ATP1A2", "SCN1A"], relatedDisorders: ["Migraine"], relatedFunctions: ["Pain", "Vision", "Arousal"] }
+      { category: "Migraine", genes: ["CACNA1A", "ATP1A2", "SCN1A"], relatedDisorders: ["Migraine"], relatedFunctions: ["Pain", "Vision", "Arousal"] },
+      { category: "Course Data - Potassium Channels (KCN)", genes: ["KCNA1", "KCNA10", "KCNA2", "KCNA3", "KCNA4", "KCNA5", "KCNA6", "KCNA7", "KCNAB3", "KCNB1", "KCNB2", "KCNC3", "KCNC4", "KCND1", "KCND2", "KCND3", "KCNH1", "KCNH2", "KCNH3", "KCNH4", "KCNH5", "KCNH6", "KCNH7", "KCNH8", "KCNQ1", "KCNQ2", "KCNQ3", "KCNQ4", "KCNQ5"], relatedDisorders: ["Epilepsy", "Schizophrenia"], relatedFunctions: ["Movement", "Memory", "Hearing"] },
+      { category: "Course Data - Calcium Channels (CACNA1)", genes: ["CACNA1A", "CACNA1B", "CACNA1C", "CACNA1D", "CACNA1E", "CACNA1F", "CACNA1G", "CACNA1H", "CACNA1I", "CACNA1S"], relatedDisorders: ["Epilepsy", "Bipolar Disorder", "Migraine"], relatedFunctions: ["Memory", "Movement", "Sleep"] },
+      { category: "Course Data - Sodium Channels (SCN)", genes: ["SCN1A", "SCN2A", "SCN3A", "SCN5A", "SCN8A", "SCN9A"], relatedDisorders: ["Epilepsy", "Chronic Pain", "Autism"], relatedFunctions: ["Pain", "Movement"] },
+      { category: "Course Data - HCN Channels", genes: ["HCN1", "HCN2", "HCN3", "HCN4"], relatedDisorders: ["Epilepsy", "Chronic Pain"], relatedFunctions: ["Memory", "Pain", "Heart Rate"] },
+      { category: "Course Data - Serotonin Receptors (HTR)", genes: ["HTR1A", "HTR1B", "HTR1D", "HTR1E", "HTR1F", "HTR2A", "HTR2B", "HTR2C", "HTR3A", "HTR3B", "HTR3C", "HTR3D", "HTR3E", "HTR4", "HTR5A", "HTR6", "HTR7"], relatedDisorders: ["Depression (MDD)", "Anxiety Disorders", "Schizophrenia"], relatedFunctions: ["Emotions", "Sleep", "Food"] },
+      { category: "Course Data - Nicotinic Acetylcholine Receptors (CHRN)", genes: ["CHRFAM7A", "CHRNA1", "CHRNA10", "CHRNA2", "CHRNA3", "CHRNA4", "CHRNA5", "CHRNA6", "CHRNA7", "CHRNA9", "CHRNB1", "CHRNB2", "CHRNB3", "CHRNB4", "CHRND", "CHRNE", "CHRNG"], relatedDisorders: ["Substance Use Disorders", "Schizophrenia", "Alzheimer's Disease"], relatedFunctions: ["Attention", "Memory", "Addiction"] },
+      { category: "Course Data - Muscarinic Acetylcholine Receptors (CHRM)", genes: ["CHRM1", "CHRM2", "CHRM3", "CHRM4", "CHRM5"], relatedDisorders: ["Alzheimer's Disease", "Schizophrenia"], relatedFunctions: ["Memory", "Attention"] },
+      { category: "Course Data - Adrenergic Receptors (ADR)", genes: ["ADRA1A", "ADRA1B", "ADRA1D", "ADRA2A", "ADRA2B", "ADRA2C", "ADRB1", "ADRB2", "ADRB3"], relatedDisorders: ["ADHD", "PTSD", "Anxiety Disorders"], relatedFunctions: ["Arousal", "Attention", "Heart Rate"] },
+      { category: "Course Data - Dopamine Receptors (DRD)", genes: ["DRD1", "DRD2", "DRD3", "DRD4", "DRD5"], relatedDisorders: ["Schizophrenia", "Parkinson's Disease", "Substance Use Disorders"], relatedFunctions: ["Reward", "Movement", "Addiction"] },
+      { category: "Course Data - Non-coding / Other Transcripts", genes: ["ENTHD1", "KCNQ1DN", "KCNQ1OT1"], relatedDisorders: ["Epilepsy"], relatedFunctions: ["Heart Rate"] }
     ];
 
     // ============================================================
@@ -2360,7 +2557,7 @@
     // ============================================================
     // UI RENDERING
     // ============================================================
-    // List of the 29 primary functions for highlighting
+    // List of the 50 primary functions for highlighting
     const PRIMARY_FUNCTIONS = new Set(FUNCTIONS.map(f => f.name));
 
     function makeFunctionXref(funcName) {
@@ -2383,6 +2580,18 @@
       return `<span class="xref-item clickable ${cls}" data-slot-type="gene" data-slot-value="${geneName}" onclick="fillSearchAndSearch('${geneName.replace(/'/g, "\\'")}')">${geneName}</span>`;
     }
 
+    // Shows which course region a card maps to, its pixels on the course map, and which data sets cover it
+    function regionDataBlock(explorerName) {
+      const dataName = toDataRegionName(explorerName);
+      const has = (ok, label) => `<span class="avail ${ok ? 'avail-yes' : 'avail-no'}">${ok ? '&#10003;' : '&#10007;'} ${label}</span>`;
+      return `
+          <div class="card-detail">
+            <span class="detail-label">Course region:</span>
+            <span class="detail-value">${dataName} ${has(true, 'genes')} ${has(COURSE_DTI_REGIONS.has(dataName), 'DTI')} ${has(COURSE_FMRI_REGIONS.has(dataName), 'fMRI')}</span>
+          </div>
+          <img class="region-thumb" loading="lazy" src="Data/area-selection/${encodeURIComponent(dataName)}.png" alt="Course map pixels for ${dataName}" onerror="this.style.display='none'">`;
+    }
+
     function createResultCard(result) {
       const { item, score, type, matches } = result;
       let badgeClass, categoryLabel, content, titleLink;
@@ -2398,6 +2607,7 @@
         const isPrimary = PRIMARY_FUNCTIONS.has(item.name);
         titleLink = makeFunctionLink(item.name, isPrimary);
         content = `
+          ${FUNCTION_STUDY_COUNTS[item.name] ? `<div class="card-detail"><span class="detail-label">Neurosynth:</span><span class="detail-value">${FUNCTION_STUDY_COUNTS[item.name]} studies &middot; course fMRI data for all 62 regions</span></div>` : ''}
           <div class="card-detail">
             <span class="detail-label">Key Regions:</span>
             <span class="detail-value">${item.keyRegions.slice(0, 3).map(r => makeRegionLink(r)).join(', ')}</span>
@@ -2431,8 +2641,9 @@
           </div>
           <div class="card-detail">
             <span class="detail-label">MNI:</span>
-            <span class="detail-value">${makeMNILink(item.mni)}</span>
+            <span class="detail-value">${makeMNILink(item.mni)} <span class="mni-source">${item.mniSource === 'atlas' ? '(Harvard-Oxford atlas)' : '(approximate)'}</span></span>
           </div>
+          ${regionDataBlock(item.name)}
           <div class="xref-section">
             <div class="xref-title">Functions</div>
             <div class="xref-items">${item.relatedFunctions.slice(0, 4).map(f => makeFunctionXref(f)).join('')}</div>
@@ -2750,6 +2961,9 @@
         ALL_GENE_LOOKUP[g.toLowerCase()] = g;
       });
     });
+    for (const [alias, symbol] of Object.entries(GENE_SYMBOL_ALIASES)) {
+      if (!ALL_GENE_LOOKUP[alias]) { ALL_GENE_NAMES.add(alias); ALL_GENE_LOOKUP[alias] = symbol; }
+    }
 
     // ============================================================
     // DATA-CONVENTION REGION NAME MAP
@@ -2761,24 +2975,25 @@
     const DATA_REGION_MAP = {
       // Frontal lobe
       "Superior Frontal Gyrus":                  "superior frontal gyrus",
-      "Middle Frontal Gyrus":                    "medial frontal gyrus",
+      "Middle Frontal Gyrus":                    "middle frontal gyrus",
       "Inferior Frontal Gyrus - Pars Opercularis": "inferior frontal gyrus",
       "Inferior Frontal Gyrus - Pars Triangularis": "inferior frontal gyrus",
       "Inferior Frontal Gyrus - Pars Orbitalis": "inferior frontal gyrus",
       "Precentral Gyrus":                        "precentral gyrus",
-      "Medial Frontal Gyrus":                    "medial frontal gyrus",
+      "Ventromedial Prefrontal Cortex":          "superior rostral gyrus",
+      "Medial Frontal Gyrus":                    "superior rostral gyrus",
       "Orbitofrontal Cortex - Medial":           "orbital gyrus",
       "Orbitofrontal Cortex - Lateral":          "orbital gyrus",
       "Frontal Pole":                            "frontal pole",
-      "Supplementary Motor Area":                "paracentral lobule",
+      "Supplementary Motor Area":                "superior frontal gyrus",
       "Premotor Cortex":                         "precentral gyrus",
-      "Dorsolateral Prefrontal Cortex":          "medial frontal gyrus",
+      "Dorsolateral Prefrontal Cortex":          "middle frontal gyrus",
 
       // Cingulate / Limbic cortical
       "Anterior Cingulate Cortex - Dorsal":      "cingulate gyrus frontal part",
       "Anterior Cingulate Cortex - Ventral":     "cingulate gyrus frontal part",
       "Anterior Cingulate Cortex - Subgenual":   "subcallosal cingulate gyrus",
-      "Posterior Cingulate Cortex":              "cingulate gyrus retrosplenial part",
+      "Posterior Cingulate Cortex":              "cingulate gyrus parietal part",
 
       // Parietal lobe
       "Postcentral Gyrus":                       "postcentral gyrus",
@@ -2848,12 +3063,12 @@
 
       // Brainstem
       "Locus Coeruleus":                         "pontine tegmentum",
-      "Raphe Nuclei":                            "myelencephalon",
+      "Raphe Nuclei":                            "mesencephalon",
       "Nucleus Tractus Solitarius":              "myelencephalon",
 
       // Extended amygdala / Basal forebrain
       "Bed Nucleus Stria Terminalis":            "substantia innominata",
-      "Basal Forebrain":                         "septal nuclei",
+      "Basal Forebrain":                         "substantia innominata",
 
       // Cerebellum
       "Cerebellum - Vermis":                     "cerebellar cortex",
@@ -2863,7 +3078,7 @@
       "A1":                       "transverse gyri",
       "ACC":                      "cingulate gyrus frontal part",
       "BNST":                     "substantia innominata",
-      "dlPFC":                    "medial frontal gyrus",
+      "dlPFC":                    "middle frontal gyrus",
       "FEF":                      "precentral gyrus",
       "FFA":                      "fusiform gyrus",
       "HIPS":                     "superior parietal lobule",
@@ -2873,19 +3088,19 @@
       "LGN":                      "thalamus",
       "M1":                       "precentral gyrus",
       "MGN":                      "thalamus",
-      "mPFC":                     "medial frontal gyrus",
+      "mPFC":                     "superior rostral gyrus",
       "NAc":                      "nucleus accumbens",
       "NTS":                      "myelencephalon",
       "OFA":                      "inferior occipital gyrus",
       "OFC":                      "orbital gyrus",
       "PAG":                      "mesencephalon",
-      "PCC":                      "cingulate gyrus retrosplenial part",
-      "PFC":                      "medial frontal gyrus",
+      "PCC":                      "cingulate gyrus parietal part",
+      "PFC":                      "middle frontal gyrus",
       "S1":                       "postcentral gyrus",
       "S2":                       "postcentral gyrus",
       "SCN":                      "hypothalamus",
-      "SEF":                      "medial frontal gyrus",
-      "SMA":                      "paracentral lobule",
+      "SEF":                      "superior frontal gyrus",
+      "SMA":                      "superior frontal gyrus",
       "STG":                      "superior temporal gyrus",
       "STS":                      "superior temporal gyrus",
       "TPJ":                      "supramarginal gyrus",
@@ -2928,10 +3143,10 @@
       "perirhinal cortex":        "parahippocampal gyrus",
       "pineal gland":             "epithalamus",
       "posterior parietal":       "superior parietal lobule",
-      "prefrontal cortex":        "medial frontal gyrus",
+      "prefrontal cortex":        "middle frontal gyrus",
       "premotor":                 "precentral gyrus",
       "primary motor cortex":     "precentral gyrus",
-      "raphe":                    "myelencephalon",
+      "raphe":                    "mesencephalon",
       "reticular formation":      "myelencephalon",
       "retrosplenial cortex":     "cingulate gyrus retrosplenial part",
       "striatum":                 "caudate",
@@ -3050,6 +3265,21 @@
       }
 
       exportBtn.disabled = !(selections.region && selections.func && selections.gene);
+
+      // Data-availability note for the current selections
+      const notes = [];
+      if (selections.gene) {
+        const sym = ALL_GENE_LOOKUP[selections.gene.toLowerCase()] || selections.gene;
+        if (!COURSE_DATA_GENES.has(sym)) notes.push(`<b>${sym}</b> is not one of the 150 course genes. The Data Analysis page will add it from the full Allen gene set when you open it (if the Allen microarray measured it), with a data-quality note. Genes marked &#9679; are in the course set.`);
+        else if (GENE_DATA_NOTES[sym]) notes.push(`<b>${sym}</b>: ${GENE_DATA_NOTES[sym]}.`);
+      }
+      if (selections.region) {
+        const r = selections.region;
+        if (!COURSE_DTI_REGIONS.has(r)) notes.push(`No DTI data for <b>${r}</b>.`);
+        if (!COURSE_FMRI_REGIONS.has(r)) notes.push(`No fMRI data for <b>${r}</b>.`);
+      }
+      const noteEl = document.getElementById('slotDataNote');
+      if (noteEl) { noteEl.innerHTML = notes.join('<br>'); noteEl.style.display = notes.length ? 'block' : 'none'; }
     }
 
     function clearSlot(type) {

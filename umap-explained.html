@@ -566,7 +566,7 @@
     <div class="section">
       <div class="section-label">Overview</div>
       <h2>What Is UMAP?</h2>
-      <p>UMAP is a dimensionality reduction technique developed by Leland McInnes, John Healy, and James Melville (2018). It takes high-dimensional data &mdash; like the expression levels of thousands of genes across dozens of brain regions &mdash; and projects it into two dimensions so you can see it as a scatter plot. Points that were similar in the original high-dimensional space tend to land near each other in the 2D projection.</p>
+      <p>UMAP is a dimensionality reduction technique developed by Leland McInnes, John Healy, and James Melville (2018). It takes high-dimensional data &mdash; like the expression levels of 150 genes across the 62 course brain regions (or thousands of genes in larger data sets) &mdash; and projects it into two dimensions so you can see it as a scatter plot. Points that were similar in the original high-dimensional space tend to land near each other in the 2D projection.</p>
       <p>UMAP works in two stages. First, it builds a weighted graph of nearest neighbors in the original space, capturing the local relationships around each data point. It models this graph using concepts from topology, treating each neighborhood as a fuzzy simplicial set. Second, it optimizes a low-dimensional layout that preserves those neighborhood relationships as faithfully as possible, using stochastic gradient descent with attractive forces between neighbors and repulsive forces between non-neighbors.</p>
       <p>Compared to earlier methods like t-SNE, UMAP tends to preserve more of the global structure of data (the relative arrangement of clusters), runs faster on large datasets, and offers a more principled mathematical foundation rooted in Riemannian geometry and algebraic topology.</p>
     </div>
@@ -583,7 +583,7 @@
       <p>Unlike t-SNE, UMAP does a better job of placing groups of related points in roughly the right arrangement relative to each other. If three clusters of brain regions form a triangle in the UMAP plot, there is likely a real structural relationship behind that arrangement. However, the precise spacing between clusters can be influenced by the algorithm's parameters and random initialization, so treat inter-cluster distances as suggestive rather than quantitative.</p>
 
       <h3>Clusters reflect genuine similarity, but verify them</h3>
-      <p>When you see a tight cluster of brain regions in a UMAP plot, those regions genuinely share similar profiles in the input data. But the inverse is not always true: points that appear separated might still be quite similar if the algorithm chose to pull them toward different local attractors during optimization. Always cross-reference clusters with the original data (for example, using the clustergram on the analysis page).</p>
+      <p>When you see a tight cluster of brain regions in a UMAP plot that persists across runs and settings, those regions usually share similar profiles in the input data (how tight it looks, though, says little &mdash; see the caveats below). But the inverse is not always true: points that appear separated might still be quite similar if the algorithm chose to pull them toward different local attractors during optimization. Always cross-reference clusters with the original data (for example, using the clustergram on the analysis page).</p>
 
       <h3>UMAP results depend on hyperparameters</h3>
       <p>The shape, compactness, and separation of clusters in a UMAP plot can change substantially when you adjust settings like <strong>n_neighbors</strong>, <strong>min_dist</strong>, <strong>spread</strong>, and <strong>n_epochs</strong>. No single set of parameters is "correct." Instead, exploring multiple settings and noting which structures are stable across settings gives you the most reliable interpretation.</p>
@@ -670,13 +670,13 @@
       <div class="recipe">
         <div class="recipe-title"><span class="emoji">&#127758;</span> Big Picture &mdash; Major Organizational Axes</div>
         <div class="recipe-settings">
-          <span class="recipe-tag">n_neighbors = 50</span>
+          <span class="recipe-tag">n_neighbors = 30</span>
           <span class="recipe-tag">min_dist = 0.5</span>
           <span class="recipe-tag">spread = 2.0</span>
           <span class="recipe-tag">n_epochs = 500</span>
         </div>
         <p>Broad, global view. Emphasizes the large-scale relationships between brain systems (e.g., cortical vs. subcortical, sensory vs. motor). Clusters blend together more because the algorithm is weighing global topology over local detail. Good for seeing where the brain's major organizational boundaries fall.</p>
-        <a class="recipe-try-btn" href="Practicum1-Analysis.html?umap_neighbors=50&umap_mindist=0.5&umap_spread=2.0&umap_epochs=500&umap_recipe=big-picture">&#9654; Try this recipe</a>
+        <a class="recipe-try-btn" href="Practicum1-Analysis.html?umap_neighbors=30&umap_mindist=0.5&umap_spread=2.0&umap_epochs=500&umap_recipe=big-picture">&#9654; Try this recipe</a>
       </div>
 
       <div class="recipe">
@@ -711,7 +711,7 @@
           <span class="recipe-tag">spread = 1.0</span>
           <span class="recipe-tag">n_epochs = 500</span>
         </div>
-        <p>Keep settings constant and switch between Gene Expression, DTI Connectivity, and fMRI Functions using the Data Type dropdown. With identical parameters, any differences in clustering reflect genuine differences in how each modality organizes brain regions. Brain areas that cluster together across all three modalities are very likely biologically related.</p>
+        <p>Keep settings constant and switch between Gene Expression, DTI Connectivity, and fMRI Functions using the Data Type dropdown. With identical parameters, consistent differences in clustering can reflect differences in how each modality organizes brain regions &mdash; but remember that the three data sets cover different sets of regions (62 for gene expression, 43 for DTI, 51 for fMRI) and that UMAP is stochastic, so compare only regions present in all three and check that a difference survives several seeds. Brain areas that cluster together across all three modalities are very likely biologically related.</p>
         <a class="recipe-try-btn" href="Practicum1-Analysis.html?umap_neighbors=15&umap_mindist=0.1&umap_spread=1.0&umap_epochs=500&umap_recipe=modalities">&#9654; Try this recipe</a>
       </div>
 
@@ -724,7 +724,7 @@
           <span class="recipe-tag">spread = 1.0</span>
           <span class="recipe-tag">n_epochs = 500</span>
         </div>
-        <p>Flip the perspective: instead of plotting brain regions in gene-expression space, plot genes in brain-region space. Genes that cluster together here have similar expression profiles across the brain. This can reveal gene co-expression modules &mdash; groups of genes that tend to be up-regulated or down-regulated together. Use lower n_neighbors since there are usually more features than brain regions.</p>
+        <p>Flip the perspective: instead of plotting brain regions in gene-expression space, plot genes in brain-region space. Genes that cluster together here have similar expression profiles across the brain. This can reveal gene co-expression modules &mdash; groups of genes that tend to be up-regulated or down-regulated together. Use a lower n_neighbors when there are few points: with DTI targets as points there are only 43, with fMRI functions 50. The analysis page caps n_neighbors at (number of points &minus; 1).</p>
         <a class="recipe-try-btn" href="Practicum1-Analysis.html?umap_neighbors=10&umap_mindist=0.1&umap_spread=1.0&umap_epochs=500&umap_points=features&umap_recipe=feature-perspective">&#9654; Try this recipe</a>
       </div>
 

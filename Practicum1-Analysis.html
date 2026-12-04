@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PSYCH 332 Module 1 Practicum — Data Analysis</title>
-    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -186,6 +186,27 @@
             overflow: hidden;
         }
 
+        .data-note { background: rgba(230,160,40,0.10); border: 1px solid rgba(230,160,40,0.45); border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; color: #e8eef5; font-size: 13px; line-height: 1.5; }
+        .data-note p { margin: 0 0 6px; }
+        .add-gene-box { margin: 6px 0 18px; padding: 12px 14px; border: 1px dashed rgba(255,255,255,0.2); border-radius: 8px; }
+        .add-gene-box > label { display: block; color: #8aacc8; font-size: 14px; margin-bottom: 6px; }
+        .add-gene-row { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+        .add-gene-wrapper { flex: 1 1 320px; position: relative; }
+        .add-gene-btn { background: #0779be; color: #fff; border: none; border-radius: 6px; padding: 9px 16px; font-size: 14px; cursor: pointer; }
+        .add-gene-btn:hover { background: #0a8ad6; }
+        .add-gene-status { font-size: 13px; margin-top: 6px; min-height: 1em; }
+        .added-genes { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+        .added-gene-chip { background: rgba(7,121,190,0.25); border: 1px solid rgba(7,121,190,0.6); border-radius: 14px; padding: 3px 10px; font-size: 13px; color: #e8eef5; cursor: pointer; }
+        .added-gene-chip .chip-x { margin-left: 6px; color: #f0a07a; font-weight: bold; }
+        .add-gene-help { color: #7a9ab5; font-size: 12px; margin: 8px 0 0; }
+        .gene-quality { color: #8aacc8; font-size: 13px; margin: 0 0 10px; }
+        .add-gene-suggest-name { color: #8aacc8; font-size: 12px; }
+        .provenance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+        .prov-card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.55; color: #c9d6e3; }
+        .prov-card h3 { margin: 0 0 8px; color: #e8eef5; font-size: 16px; }
+        .prov-card p { margin: 0 0 8px; }
+        .prov-card a, .cite-list a { color: #0779be; }
+        .cite-list { font-size: 13px; line-height: 1.6; color: #c9d6e3; padding-left: 18px; }
         .js-plotly-plot, .plotly {
             max-width: 100% !important;
             width: 100% !important;
@@ -1094,6 +1115,7 @@
         </div>
 
         <div id="content" style="display: none;">
+            <div id="selectionNotices" class="section" style="display:none; background: rgba(230,160,40,0.10); border: 1px solid rgba(230,160,40,0.45); color: #e8eef5; font-size: 14px; line-height: 1.55;"></div>
 
             <!-- Gene Expression Heatmap -->
             <section class="section">
@@ -1111,7 +1133,7 @@
             <section class="section">
                 <div class="section-label">Static Visualization</div>
                 <h2>DTI Connectivity Matrix</h2>
-                <p style="color: #8aacc8; font-size: 14px; margin-bottom: 20px;">Diffusion Tensor Imaging connectivity between brain regions. Both axes sorted by anatomical hierarchy.</p>
+                <p style="color: #8aacc8; font-size: 14px; margin-bottom: 20px;">Structural (white-matter) connectivity between brain regions from diffusion MRI tractography: the Human Connectome Project group connectome (207 healthy adults, ENIGMA Toolbox), mapped to the course regions. Values are log streamline density; 0 = no consistent connection. Both axes sorted by anatomical hierarchy.</p>
                 <div id="dtiHeatmap" class="chart-container"></div>
                 <div class="export-group">
                     <button class="export-btn" onclick="savePlotlyAsPNG('dtiHeatmap', 'dti_connectivity_matrix')">&#128190; Save as PNG</button>
@@ -1314,6 +1336,8 @@
                         </div>
                         <button id="calcDendroBtn" onclick="recalcClustergram()" style="padding: 9px 18px; border-radius: 6px; border: 2px solid #0779be; background: rgba(7,121,190,0.25); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.2s; white-space: nowrap;">Calculate Dendrogram</button>
                     </div>
+                    <div id="cgWardNote" style="display:none; margin: 0 0 12px; padding: 10px 14px; border-radius: 8px; background: rgba(230,160,40,0.12); border: 1px solid rgba(230,160,40,0.5); color: #f0c77a; font-size: 13px;">&#9888; Ward&rsquo;s linkage is defined for <strong>Euclidean</strong> distance only. With Manhattan, correlation or cosine distance the tree is still drawn, but its merge heights no longer mean &ldquo;increase in within-cluster variance&rdquo;. Use Euclidean distance with Ward, or choose average or complete linkage.</div>
+                    <div id="cgAnchorNote" style="display:none; margin: 0 0 12px; font-size: 13px; color: #8aacc8;"></div>
                     <div style="font-size: 12px; color: #7a9ab8; line-height: 1.6;">
                         <p style="margin-bottom: 6px;"><strong style="color:#b0c4de;">Distance Metric</strong> determines how difference between two items is measured.
                             <em>Euclidean</em> is straight-line distance in feature space.
@@ -1394,9 +1418,23 @@
             <section class="section">
                 <div class="section-label">Interactive Visualization</div>
                 <h2>Gene Explorer</h2>
+                <p style="color: #8aacc8; font-size: 14px; margin-bottom: 16px;">Allen Human Brain Atlas microarray expression for the 150 course genes (105 receptor and ion-channel genes plus 45 widely studied genes added in December 2026) in each of the 62 course regions, from all six Allen donors. Values are z-scores: 0 is the gene&rsquo;s whole-brain average and +1 is one standard deviation above it, so compare regions <em>within</em> a gene. Any other gene measured by the Allen microarray can be added below. See <a href="Data/gene_expression_README.md" style="color:#0779be;">the data README</a>.</p>
                 <div class="control-group">
                     <label for="geneSelect">Select Gene:</label>
                     <select id="geneSelect"></select>
+                </div>
+                <div class="add-gene-box">
+                    <label for="addGeneInput">Add a gene from the full Allen set (<span id="addGeneCount">about 20,700</span> genes):</label>
+                    <div class="add-gene-row">
+                        <div class="search-select-wrapper add-gene-wrapper">
+                            <input type="text" id="addGeneInput" class="search-select-input" placeholder="Type a gene symbol or name, e.g. SLC6A4 or serotonin transporter" autocomplete="off">
+                            <div id="addGeneSuggest" class="search-select-dropdown"></div>
+                        </div>
+                        <button type="button" id="addGeneBtn" class="add-gene-btn">Add gene</button>
+                    </div>
+                    <div id="addGeneStatus" class="add-gene-status"></div>
+                    <div id="addedGenesList" class="added-genes"></div>
+                    <p class="add-gene-help">An added gene joins the data for this browser session: it appears in the gene list, the Structure Selector ranking, the heatmap, PCA, UMAP and the clustergram, and is remembered on this computer until you remove it. Its values are computed exactly like the 150 course genes.</p>
                 </div>
                 <div id="geneContent"></div>
             </section>
@@ -1405,6 +1443,7 @@
             <section class="section">
                 <div class="section-label">Interactive Visualization</div>
                 <h2>DTI Connectivity Explorer</h2>
+                <p style="color: #8aacc8; font-size: 14px; margin-bottom: 16px;">Structural connectivity of the chosen region with each of the other 42 DTI regions (log streamline density, HCP group connectome). The region itself is left out of the plots. Brainstem, cerebellar and other small structures have no DTI data and are left white on the maps.</p>
                 <div class="control-group">
                     <label for="dtiTargetSelect">Select Target Region:</label>
                     <select id="dtiTargetSelect"></select>
@@ -1416,11 +1455,42 @@
             <section class="section">
                 <div class="section-label">Interactive Visualization</div>
                 <h2>fMRI Functional Explorer</h2>
+                <p style="color: #8aacc8; font-size: 14px; margin-bottom: 16px;">Values are Neurosynth <em>association-test</em> z-scores (positive part) averaged around the Allen tissue samples in each of the 62 course regions: how specifically activation in a region is reported for the term across published fMRI studies. 0 = no specific association. Compare regions <em>within</em> a term; the number of studies behind each term is shown below. See <a href="Data/fmri_functions_README.md" style="color:#0779be;">the data README</a>.</p>
                 <div class="control-group">
                     <label for="fmriSelect">Select Function:</label>
                     <select id="fmriSelect"></select>
                 </div>
                 <div id="fmriContent"></div>
+            </section>
+
+            <!-- Data provenance -->
+            <section class="section" id="provenance">
+                <div class="section-label">About the Data</div>
+                <h2>Where These Numbers Come From</h2>
+                <div class="provenance-grid">
+                    <div class="prov-card"><h3>Gene expression</h3>
+                        <p><b>What a value means:</b> mRNA level measured by microarray in post-mortem tissue, as a z-score: each probe is z-scored within each donor, averaged over the donor&rsquo;s samples in the region, then averaged over the six donors. 0 = the gene&rsquo;s whole-brain average.</p>
+                        <p><b>Source:</b> Allen Human Brain Atlas (Hawrylycz et al., 2012).</p>
+                        <p><b>Size:</b> 150 course genes &times; 62 regions, plus about 20,700 more genes that can be added one at a time; 1&ndash;337 tissue samples per region from up to six donors (shown in the Structure Selector).</p>
+                        <p><b>Region structure:</b> when brain areas are compared on gene data (PCA, UMAP, clustergram), 100 hidden reference genes are added to the course genes so that the structure matches the whole genome; students see and work with the course genes only.</p>
+                        <p><b>Limits:</b> regions with fewer than 5 samples (paraterminal gyrus, occipital pole, piriform cortex) are noisy; each gene&rsquo;s data quality (consistency across donors) is shown in the Gene Explorer, and 25 of the original 105 genes have weak data, several because they are expressed mainly outside the brain; genes made in tiny nuclei are diluted by region averaging; mRNA level is not protein or receptor density.</p></div>
+                    <div class="prov-card"><h3>DTI connectivity</h3>
+                        <p><b>What a value means:</b> log-transformed streamline density between two regions from diffusion MRI tractography; 0 = no consistent connection. Undirected and averaged over hemispheres.</p>
+                        <p><b>Source:</b> Human Connectome Project group connectome, 207 healthy adults, distributed with the ENIGMA Toolbox (Larivi&egrave;re et al., 2021).</p>
+                        <p><b>Size:</b> 43 &times; 43 course regions (19 regions not covered).</p>
+                        <p><b>Limits:</b> tractography misses some real tracts and reports some false ones, so treat values as rankings; 11 pairs of course regions share an atlas region and use filled values (see <a href="Data/dti_connections_README.md" style="color:#0779be;">the DTI README</a>).</p></div>
+                    <div class="prov-card"><h3>fMRI functions</h3>
+                        <p><b>What a value means:</b> the Neurosynth association-test z-score for a term (positive part), averaged in an 18-mm cube (9 averaged in a 9-mm cube around each Allen tissue sampletimes; 9 averaged in a 9-mm cube around each Allen tissue sampletimes; 9 voxels) around each Allen tissue sample and then over the samples in each region; larger = activation there is more specifically reported for that term. 0 = no specific association.</p>
+                        <p><b>Source:</b> Neurosynth automated meta-analysis of published fMRI studies (Yarkoni et al., 2011); 72&ndash;2,744 studies per term (shown in the fMRI Explorer).</p>
+                        <p><b>Size:</b> 50 terms &times; all 62 course regions (20 terms added in December 2026).</p>
+                        <p><b>Limits:</b> Neurosynth extracts coordinates and terms automatically and its database is no longer updated; terms with fewer studies give noisier maps; compare regions within a term rather than across terms (see <a href="Data/fmri_functions_README.md" style="color:#0779be;">the fMRI README</a>).</p></div>
+                </div>
+                <h3 style="margin-top:20px;">How to cite the course data</h3>
+                <ul class="cite-list">
+                    <li>Hawrylycz, M. J., Lein, E. S., Guillozet-Bongaarts, A. L., et al. (2012). An anatomically comprehensive atlas of the adult human brain transcriptome. <i>Nature, 489</i>, 391&ndash;399. <a href="https://doi.org/10.1038/nature11405">https://doi.org/10.1038/nature11405</a></li>
+                    <li>Larivi&egrave;re, S., Paquola, C., Park, B., et al. (2021). The ENIGMA Toolbox: multiscale neural contextualization of multisite neuroimaging datasets. <i>Nature Methods, 18</i>, 698&ndash;700. <a href="https://doi.org/10.1038/s41592-021-01186-4">https://doi.org/10.1038/s41592-021-01186-4</a></li>
+                    <li>Yarkoni, T., Poldrack, R. A., Nichols, T. E., Van Essen, D. C., &amp; Wager, T. D. (2011). Large-scale automated synthesis of human functional neuroimaging data. <i>Nature Methods, 8</i>, 665&ndash;670. <a href="https://doi.org/10.1038/nmeth.1635">https://doi.org/10.1038/nmeth.1635</a></li>
+                </ul>
             </section>
 
         </div>
@@ -1440,7 +1510,7 @@
 
         // Complete pixel ID -> data region name mapping (237 IDs from brain map + region_id_map)
         const PIXEL_TO_REGION = {
-            4:'frontal pole',9:'superior frontal gyrus',10:'medial frontal gyrus',
+            4:'frontal pole',9:'superior frontal gyrus',10:'middle frontal gyrus',
             11:'orbital gyrus',12:'orbital gyrus',13:'orbital gyrus',
             14:'inferior frontal gyrus',15:'posterior orbital gyrus',16:'inferior frontal gyrus',
             17:'temporal pole',18:'insula',19:'planum polare',20:'frontal operculum',
@@ -1598,9 +1668,257 @@
         let decodedBrainMap = null;  // cached decoded brain map
 
         // ========== UTILITY FUNCTIONS ==========
+        // DTI rows with the self-connection (blank in the CSV) replaced by the mean of that
+        // region's other connections, so no region carries an artificial 0 at its own column.
+        function dtiMatrixNoSelf(colLabels) {
+            return dtiData.map(row => {
+                const others = colLabels.filter(c => c !== row.Row).map(c => row[c] || 0);
+                const mean = others.reduce((a, b) => a + b, 0) / (others.length || 1);
+                return colLabels.map(c => c === row.Row ? mean : (row[c] || 0));
+            });
+        }
+
+        // Neurosynth study counts per term (Data/fmri_term_info.json)
+        const FMRI_TERM_INFO = {"addiction": {"term": "addiction", "n": 135, "url": "https://neurosynth.org/analyses/terms/addiction/"}, "arithmetic": {"term": "arithmetic", "n": 96, "url": "https://neurosynth.org/analyses/terms/arithmetic/"}, "arousal": {"term": "arousal", "n": 295, "url": "https://neurosynth.org/analyses/terms/arousal/"}, "attention": {"term": "attention", "n": 1831, "url": "https://neurosynth.org/analyses/terms/attention/"}, "aversive": {"term": "aversive", "n": 238, "url": "https://neurosynth.org/analyses/terms/aversive/"}, "decisionMaking": {"term": "decision making", "n": 509, "url": "https://neurosynth.org/analyses/terms/decision%20making/"}, "defaultMode": {"term": "default mode", "n": 777, "url": "https://neurosynth.org/analyses/terms/default%20mode/"}, "emotions": {"term": "emotions", "n": 444, "url": "https://neurosynth.org/analyses/terms/emotions/"}, "eyeMovements": {"term": "eye movements", "n": 116, "url": "https://neurosynth.org/analyses/terms/eye%20movements/"}, "face": {"term": "face", "n": 896, "url": "https://neurosynth.org/analyses/terms/face/"}, "food": {"term": "food", "n": 171, "url": "https://neurosynth.org/analyses/terms/food/"}, "hearing": {"term": "hearing", "n": 124, "url": "https://neurosynth.org/analyses/terms/hearing/"}, "heartRate": {"term": "heart rate", "n": 72, "url": "https://neurosynth.org/analyses/terms/heart%20rate/"}, "imagery": {"term": "imagery", "n": 312, "url": "https://neurosynth.org/analyses/terms/imagery/"}, "language": {"term": "language", "n": 1101, "url": "https://neurosynth.org/analyses/terms/language/"}, "memory": {"term": "memory", "n": 2744, "url": "https://neurosynth.org/analyses/terms/memory/"}, "movement": {"term": "movement", "n": 670, "url": "https://neurosynth.org/analyses/terms/movement/"}, "navigation": {"term": "navigation", "n": 77, "url": "https://neurosynth.org/analyses/terms/navigation/"}, "pain": {"term": "pain", "n": 516, "url": "https://neurosynth.org/analyses/terms/pain/"}, "planning": {"term": "planning", "n": 258, "url": "https://neurosynth.org/analyses/terms/planning/"}, "pleasant": {"term": "pleasant", "n": 120, "url": "https://neurosynth.org/analyses/terms/pleasant/"}, "reading": {"term": "reading", "n": 521, "url": "https://neurosynth.org/analyses/terms/reading/"}, "reward": {"term": "reward", "n": 922, "url": "https://neurosynth.org/analyses/terms/reward/"}, "sleep": {"term": "sleep", "n": 154, "url": "https://neurosynth.org/analyses/terms/sleep/"}, "sound": {"term": "sound", "n": 271, "url": "https://neurosynth.org/analyses/terms/sound/"}, "spatial": {"term": "spatial", "n": 1424, "url": "https://neurosynth.org/analyses/terms/spatial/"}, "tapping": {"term": "tapping", "n": 132, "url": "https://neurosynth.org/analyses/terms/tapping/"}, "theoryMind": {"term": "theory mind", "n": 181, "url": "https://neurosynth.org/analyses/terms/theory%20mind/"}, "touch": {"term": "touch", "n": 110, "url": "https://neurosynth.org/analyses/terms/touch/"}, "vision": {"term": "vision", "n": 137, "url": "https://neurosynth.org/analyses/terms/vision/"}, "social": {"term": "social", "n": 1302, "url": "https://neurosynth.org/analyses/terms/social/"}, "learning": {"term": "learning", "n": 1144, "url": "https://neurosynth.org/analyses/terms/learning/"}, "workingMemory": {"term": "working memory", "n": 1091, "url": "https://neurosynth.org/analyses/terms/working%20memory/"}, "semantic": {"term": "semantic", "n": 1031, "url": "https://neurosynth.org/analyses/terms/semantic/"}, "action": {"term": "action", "n": 886, "url": "https://neurosynth.org/analyses/terms/action/"}, "encoding": {"term": "encoding", "n": 882, "url": "https://neurosynth.org/analyses/terms/encoding/"}, "object": {"term": "object", "n": 851, "url": "https://neurosynth.org/analyses/terms/object/"}, "speech": {"term": "speech", "n": 642, "url": "https://neurosynth.org/analyses/terms/speech/"}, "motion": {"term": "motion", "n": 451, "url": "https://neurosynth.org/analyses/terms/motion/"}, "anxiety": {"term": "anxiety", "n": 449, "url": "https://neurosynth.org/analyses/terms/anxiety/"}, "loss": {"term": "loss", "n": 396, "url": "https://neurosynth.org/analyses/terms/loss/"}, "episodicMemory": {"term": "episodic memory", "n": 332, "url": "https://neurosynth.org/analyses/terms/episodic%20memory/"}, "sentence": {"term": "sentence", "n": 307, "url": "https://neurosynth.org/analyses/terms/sentence/"}, "emotionRegulation": {"term": "emotion regulation", "n": 247, "url": "https://neurosynth.org/analyses/terms/emotion%20regulation/"}, "selfReferential": {"term": "self referential", "n": 166, "url": "https://neurosynth.org/analyses/terms/self%20referential/"}, "music": {"term": "music", "n": 163, "url": "https://neurosynth.org/analyses/terms/music/"}, "sad": {"term": "sad", "n": 163, "url": "https://neurosynth.org/analyses/terms/sad/"}, "conditioning": {"term": "conditioning", "n": 160, "url": "https://neurosynth.org/analyses/terms/conditioning/"}, "autobiographical": {"term": "autobiographical", "n": 143, "url": "https://neurosynth.org/analyses/terms/autobiographical/"}, "disgust": {"term": "disgust", "n": 103, "url": "https://neurosynth.org/analyses/terms/disgust/"}};
+
+        // Genes whose course values need a caveat
+        const GENE_DATA_NOTES = {
+            CHRNA1: 'muscle-type nicotinic subunit, expressed mainly outside the brain; its brain pattern is low-level',
+            CHRNB1: 'muscle-type nicotinic subunit, expressed mainly outside the brain; its brain pattern is low-level',
+            CHRND: 'muscle-type nicotinic subunit, expressed mainly outside the brain; its brain pattern is low-level',
+            CHRNE: 'muscle-type nicotinic subunit, expressed mainly outside the brain; its brain pattern is low-level',
+            CHRNG: 'fetal muscle nicotinic subunit, expressed mainly outside the brain; its brain pattern is low-level',
+            CACNA1S: 'skeletal-muscle calcium channel, expressed mainly outside the brain; its brain pattern is low-level',
+            SCN5A: 'cardiac sodium channel, expressed mainly in the heart; its brain pattern is low-level',
+            CACNA1F: 'retinal calcium channel, expressed mainly in the retina; its brain pattern is low-level',
+            KCNQ1OT1: 'a non-coding (antisense) RNA in the KCNQ1 locus, not a receptor or channel protein',
+            KCNQ1DN: 'a non-coding transcript downstream of KCNQ1, not a receptor or channel protein',
+            ENTHD1: 'an ENTH-domain gene, not a receptor or channel'
+        };
+
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // ========== ADD A GENE (full Allen repository, Data/gene-repository) ==========
+        const GENE_REPO = 'Data/gene-repository/';
+        const ADDED_GENES_KEY = 'psych332_added_genes';
+        let geneRepoIndex = null;      // { regions, scale, genes: [[symbol, name, stability, detected, shard], ...] }
+        let geneRepoLookup = null;     // upper-case symbol -> index entry
+        const geneRepoShards = {};     // shard letter -> { SYMBOL: [values x 1000] }
+        const addedGenes = [];         // genes added by the student (this browser)
+        let geneCtrlRef = null;
+
+        async function loadGeneRepoIndex() {
+            if (geneRepoIndex) return geneRepoIndex;
+            const resp = await fetch(GENE_REPO + 'index.json');
+            if (!resp.ok) throw new Error(`Could not load the full gene list (HTTP ${resp.status}).`);
+            const idx = await resp.json();
+            geneRepoLookup = {};
+            for (const e of idx.genes) geneRepoLookup[e[0].toUpperCase()] = e;
+            geneRepoIndex = idx;
+            const cnt = document.getElementById('addGeneCount');
+            if (cnt) cnt.textContent = idx.genes.length.toLocaleString();
+            return idx;
+        }
+
+        function geneQualityInfo(sym) {
+            const gi = metadata && metadata.gene_info && metadata.gene_info[sym];
+            if (gi && !addedGenes.includes(sym)) return { ds: gi.differential_stability, det: gi.fraction_detected, added: false };
+            const e = geneRepoLookup && geneRepoLookup[String(sym).toUpperCase()];
+            if (e) return { ds: e[2], det: e[3], added: addedGenes.includes(e[0]) };
+            return null;
+        }
+
+        function setAddGeneStatus(msg, bad) {
+            const el = document.getElementById('addGeneStatus');
+            if (!el) return;
+            el.innerHTML = msg;
+            el.style.color = bad ? '#f0a07a' : '#8fd18f';
+        }
+
+        async function addGeneFromRepository(symIn, opts = {}) {
+            const raw = String(symIn || '').trim();
+            if (!raw) return false;
+            try { await loadGeneRepoIndex(); } catch (err) { setAddGeneStatus(escapeHtml(err.message), true); return false; }
+            const e = geneRepoLookup[raw.toUpperCase()];
+            if (!e) {
+                if (!opts.silent) setAddGeneStatus(`<strong>${escapeHtml(raw)}</strong> is not in the Allen microarray set. Check the official gene symbol (pick one from the suggestions).`, true);
+                return false;
+            }
+            const sym = e[0];
+            if (metadata.gene_names.includes(sym)) {
+                if (!opts.silent) setAddGeneStatus(`<strong>${sym}</strong> is already in the data; showing it.`, false);
+                if (!opts.noSelect && geneCtrlRef) { geneCtrlRef.setValue(sym); updateGeneView(sym); }
+                return true;
+            }
+            let shard = geneRepoShards[e[4]];
+            if (!shard) {
+                try {
+                    const resp = await fetch(GENE_REPO + 'genes_' + e[4] + '.json');
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    shard = geneRepoShards[e[4]] = await resp.json();
+                } catch (err) {
+                    setAddGeneStatus(`Could not load the data for ${sym} (${escapeHtml(err.message)}).`, true);
+                    return false;
+                }
+            }
+            const vals = shard[sym];
+            if (!vals) { setAddGeneStatus(`No values found for ${sym}.`, true); return false; }
+            if (metadata.gene_names.includes(sym)) return true;   // added meanwhile by another call
+            const scale = geneRepoIndex.scale || 0.001;
+            const byRegion = {};
+            geneRepoIndex.regions.forEach((r, i) => { byRegion[r] = vals[i] * scale; });
+            for (const row of geneExpressionData) row[sym] = byRegion[row.Name] !== undefined ? byRegion[row.Name] : 0;
+            metadata.gene_names.push(sym);
+            addedGenes.push(sym);
+            saveAddedGenes();
+            renderAddedGenes();
+            if (!opts.noRefresh) refreshGeneDependentViews();
+            if (!opts.noSelect && geneCtrlRef) { geneCtrlRef.setValue(sym); updateGeneView(sym); }
+            const weak = e[2] < 0.2 || e[3] < 0.5;
+            if (!opts.silent) setAddGeneStatus(`Added <strong>${sym}</strong>${e[1] ? ' (' + escapeHtml(e[1]) + ')' : ''}.${weak ? ' Its data are weak: see the note below.' : ''}`, weak);
+            return true;
+        }
+
+        function removeAddedGene(sym) {
+            const i = addedGenes.indexOf(sym);
+            if (i < 0) return;
+            addedGenes.splice(i, 1);
+            const j = metadata.gene_names.indexOf(sym);
+            if (j >= 0) metadata.gene_names.splice(j, 1);
+            for (const row of geneExpressionData) delete row[sym];
+            saveAddedGenes();
+            renderAddedGenes();
+            refreshGeneDependentViews();
+            setAddGeneStatus(`Removed <strong>${sym}</strong>.`, false);
+            if (geneCtrlRef && geneCtrlRef.getValue() === sym) {
+                geneCtrlRef.setValue(metadata.gene_names[0]);
+                updateGeneView(metadata.gene_names[0]);
+            }
+        }
+
+        function saveAddedGenes() {
+            try { localStorage.setItem(ADDED_GENES_KEY, JSON.stringify(addedGenes)); } catch (err) { /* storage unavailable: session only */ }
+        }
+
+        async function restoreAddedGenes() {
+            let saved = [];
+            try { saved = JSON.parse(localStorage.getItem(ADDED_GENES_KEY) || '[]'); } catch (err) { saved = []; }
+            if (!Array.isArray(saved) || !saved.length) return;
+            for (const sym of saved) await addGeneFromRepository(sym, { silent: true, noSelect: true, noRefresh: true });
+            if (addedGenes.length) {
+                refreshGeneDependentViews();
+                setAddGeneStatus(`Restored ${addedGenes.length} gene${addedGenes.length > 1 ? 's' : ''} you added earlier.`, false);
+            }
+        }
+
+        function renderAddedGenes() {
+            const el = document.getElementById('addedGenesList');
+            if (!el) return;
+            el.innerHTML = addedGenes.length ? '<span style="color:#8aacc8; font-size:13px; margin-right:4px;">Your added genes:</span>' : '';
+            for (const sym of addedGenes) {
+                const chip = document.createElement('span');
+                chip.className = 'added-gene-chip';
+                chip.title = 'Show ' + sym + ' (click &times; to remove)';
+                chip.innerHTML = `${sym}<span class="chip-x" title="Remove ${sym}">&times;</span>`;
+                chip.addEventListener('click', (ev) => {
+                    if (ev.target.classList.contains('chip-x')) { removeAddedGene(sym); return; }
+                    if (geneCtrlRef) { geneCtrlRef.setValue(sym); updateGeneView(sym); }
+                });
+                el.appendChild(chip);
+            }
+        }
+
+        function refreshGeneDependentViews() {
+            try { buildGeneExpressionHeatmap(); } catch (err) { console.warn('heatmap refresh failed', err); }
+            if (lastStructureName) { try { updateStructureView(lastStructureName); } catch (err) { console.warn('structure refresh failed', err); } }
+            const dimSel = document.getElementById('dimredDataType');
+            if (dimSel && dimSel.value === 'gene') { try { updateDimRed(); } catch (err) { console.warn('PCA refresh failed', err); } }
+            const cgSel = document.getElementById('clustergramDataType');
+            const cgDiv = document.getElementById('clustergramPlot');
+            if (cgSel && cgSel.value === 'gene' && cgDiv && cgDiv.data) { try { updateClustergram('gene'); } catch (err) { console.warn('clustergram refresh failed', err); } }
+        }
+
+        function appendSelectionNotice(html) {
+            const el = document.getElementById('selectionNotices');
+            if (!el) return;
+            let ul = el.querySelector('ul');
+            if (!ul) {
+                el.innerHTML = '<strong style="color:#f0c77a;">About your selections</strong><ul style="margin:6px 0 0 18px;"></ul>';
+                ul = el.querySelector('ul');
+            }
+            const li = document.createElement('li');
+            li.style.marginBottom = '4px';
+            li.innerHTML = html;
+            ul.appendChild(li);
+            el.style.display = 'block';
+        }
+
+        function initAddGeneUI() {
+            const input = document.getElementById('addGeneInput');
+            const box = document.getElementById('addGeneSuggest');
+            const btn = document.getElementById('addGeneBtn');
+            if (!input || !box || !btn) return;
+            let matches = [], hi = -1;
+            function suggest() {
+                const qRaw = input.value.trim();
+                box.innerHTML = ''; hi = -1; matches = [];
+                if (!geneRepoIndex || qRaw.length < 2) { box.classList.remove('open'); return; }
+                const qU = qRaw.toUpperCase(), qL = qRaw.toLowerCase();
+                const words = qL.split(/\s+/).filter(Boolean);
+                const exact = [], starts = [], named = [];
+                for (const e of geneRepoIndex.genes) {
+                    const s = e[0].toUpperCase();
+                    if (s === qU) exact.push(e);
+                    else if (s.startsWith(qU)) { if (starts.length < 30) starts.push(e); }
+                    else if (qRaw.length >= 3 && e[1] && words.every(w => e[1].toLowerCase().includes(w))) { if (named.length < 30) named.push(e); }
+                }
+                starts.sort((a, b) => a[0].length - b[0].length || a[0].localeCompare(b[0]));
+                matches = exact.concat(starts, named).slice(0, 12);
+                for (const e of matches) {
+                    const opt = document.createElement('div');
+                    opt.className = 'search-select-option';
+                    const inSet = metadata.gene_names.includes(e[0]);
+                    opt.innerHTML = `<strong>${e[0]}</strong> <span class="add-gene-suggest-name">${escapeHtml(e[1] || '')} &middot; stability ${e[2].toFixed(2)}${inSet ? ' &middot; already in data' : ''}</span>`;
+                    opt.addEventListener('mousedown', (ev) => { ev.preventDefault(); pick(e[0]); });
+                    box.appendChild(opt);
+                }
+                box.classList.toggle('open', matches.length > 0);
+            }
+            function pick(sym) {
+                input.value = '';
+                box.classList.remove('open');
+                addGeneFromRepository(sym);
+            }
+            input.addEventListener('focus', () => {
+                loadGeneRepoIndex().then(suggest).catch(err => setAddGeneStatus(escapeHtml(err.message), true));
+            });
+            input.addEventListener('input', () => { if (geneRepoIndex) suggest(); else loadGeneRepoIndex().then(suggest).catch(() => {}); });
+            input.addEventListener('blur', () => setTimeout(() => box.classList.remove('open'), 200));
+            input.addEventListener('keydown', (ev) => {
+                const opts = box.querySelectorAll('.search-select-option');
+                if (ev.key === 'ArrowDown') { ev.preventDefault(); hi = Math.min(hi + 1, opts.length - 1); }
+                else if (ev.key === 'ArrowUp') { ev.preventDefault(); hi = Math.max(hi - 1, 0); }
+                else if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    if (hi >= 0 && matches[hi]) pick(matches[hi][0]);
+                    else if (input.value.trim()) pick(input.value.trim());
+                    return;
+                } else return;
+                opts.forEach((o, i) => o.classList.toggle('highlighted', i === hi));
+                if (opts[hi]) opts[hi].scrollIntoView({ block: 'nearest' });
+            });
+            btn.addEventListener('click', () => {
+                const v = input.value.trim();
+                if (!v) { setAddGeneStatus('Type a gene symbol first.', true); return; }
+                pick(matches.length && matches[0][0].toUpperCase() !== v.toUpperCase() && !(geneRepoLookup && geneRepoLookup[v.toUpperCase()]) ? matches[0][0] : v);
+            });
+        }
+
         function standardize(data) {
             const mean = data.reduce((a, b) => a + b) / data.length;
-            const std = Math.sqrt(data.reduce((a, b) => a + Math.pow(b - mean, 2)) / data.length);
+            const std = Math.sqrt(data.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / data.length);
             return data.map(x => (x - mean) / (std || 1));
         }
 
@@ -1622,115 +1940,152 @@
             return result;
         }
 
-        function simplePCA(data, nComponents = 2) {
-            // PCA via power iteration with proper eigenvalue deflation
-            const n = data.length;
-            const m = data[0].length;
-
-            // Center and standardize each feature
-            const means = Array(m).fill(0);
-            const stds = Array(m).fill(0);
-            for (let i = 0; i < n; i++) {
-                for (let j = 0; j < m; j++) {
-                    means[j] += data[i][j];
+        // Symmetric eigen-decomposition (cyclic Jacobi). A: Float64Array n*n (row-major), returns
+        // { values, vectors } sorted by decreasing eigenvalue; vectors[k] is a Float64Array of length n.
+        function symmetricEigen(A, n) {
+            const a = Float64Array.from(A);
+            const V = new Float64Array(n * n);
+            for (let i = 0; i < n; i++) V[i * n + i] = 1;
+            for (let sweep = 0; sweep < 60; sweep++) {
+                let off = 0, diag = 0;
+                for (let p = 0; p < n; p++) {
+                    diag += a[p * n + p] * a[p * n + p];
+                    for (let q = p + 1; q < n; q++) off += a[p * n + q] * a[p * n + q];
                 }
-            }
-            for (let j = 0; j < m; j++) means[j] /= n;
-
-            for (let i = 0; i < n; i++) {
-                for (let j = 0; j < m; j++) {
-                    stds[j] += Math.pow(data[i][j] - means[j], 2);
-                }
-            }
-            for (let j = 0; j < m; j++) stds[j] = Math.sqrt(stds[j] / n) || 1;
-
-            const centered = data.map(row => row.map((x, j) => (x - means[j]) / stds[j]));
-
-            // Covariance matrix
-            const cov = Array(m).fill(null).map(() => Array(m).fill(0));
-            for (let i = 0; i < n; i++) {
-                for (let j = 0; j < m; j++) {
-                    for (let k = j; k < m; k++) {
-                        cov[j][k] += centered[i][j] * centered[i][k];
-                    }
-                }
-            }
-            for (let j = 0; j < m; j++) {
-                for (let k = j; k < m; k++) {
-                    cov[j][k] /= (n - 1);
-                    cov[k][j] = cov[j][k];
-                }
-            }
-
-            // Total variance = sum of diagonal (trace)
-            let totalVariance = 0;
-            for (let j = 0; j < m; j++) totalVariance += cov[j][j];
-
-            // Power iteration for eigenvectors with proper deflation
-            const components = [];
-            const eigenvalues = [];
-            let tempCov = cov.map(row => [...row]);
-
-            for (let comp = 0; comp < nComponents && comp < m; comp++) {
-                // Initialize with random unit vector
-                let v = Array(m).fill(0).map(() => Math.random() - 0.5);
-                let norm = Math.sqrt(v.reduce((a, b) => a + b * b, 0));
-                v = v.map(x => x / norm);
-
-                // 200 iterations for convergence
-                for (let iter = 0; iter < 200; iter++) {
-                    const newV = Array(m).fill(0);
-                    for (let i = 0; i < m; i++) {
-                        for (let j = 0; j < m; j++) {
-                            newV[i] += tempCov[i][j] * v[j];
+                if (off <= 1e-22 * (diag || 1)) break;
+                for (let p = 0; p < n; p++) {
+                    for (let q = p + 1; q < n; q++) {
+                        const apq = a[p * n + q];
+                        if (Math.abs(apq) < 1e-300) continue;
+                        const theta = (a[q * n + q] - a[p * n + p]) / (2 * apq);
+                        const t = (theta >= 0 ? 1 : -1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+                        const c = 1 / Math.sqrt(t * t + 1), s = t * c;
+                        for (let k = 0; k < n; k++) {
+                            const akp = a[k * n + p], akq = a[k * n + q];
+                            a[k * n + p] = c * akp - s * akq;
+                            a[k * n + q] = s * akp + c * akq;
+                        }
+                        for (let k = 0; k < n; k++) {
+                            const apk = a[p * n + k], aqk = a[q * n + k];
+                            a[p * n + k] = c * apk - s * aqk;
+                            a[q * n + k] = s * apk + c * aqk;
+                        }
+                        for (let k = 0; k < n; k++) {
+                            const vkp = V[k * n + p], vkq = V[k * n + q];
+                            V[k * n + p] = c * vkp - s * vkq;
+                            V[k * n + q] = s * vkp + c * vkq;
                         }
                     }
-                    norm = Math.sqrt(newV.reduce((a, b) => a + b * b, 0));
-                    if (norm < 1e-10) break;
-                    v = newV.map(x => x / norm);
-                }
-                components.push(v);
-
-                // Compute eigenvalue: lambda = v^T * cov * v
-                let eigenvalue = 0;
-                for (let i = 0; i < m; i++) {
-                    let rowDot = 0;
-                    for (let j = 0; j < m; j++) {
-                        rowDot += tempCov[i][j] * v[j];
-                    }
-                    eigenvalue += v[i] * rowDot;
-                }
-                eigenvalues.push(eigenvalue);
-
-                // Deflate: remove this component from covariance matrix
-                for (let i = 0; i < m; i++) {
-                    for (let j = 0; j < m; j++) {
-                        tempCov[i][j] -= eigenvalue * v[i] * v[j];
-                    }
                 }
             }
+            const order = Array.from({ length: n }, (_, i) => i).sort((x, y) => a[y * n + y] - a[x * n + x]);
+            return {
+                values: order.map(i => a[i * n + i]),
+                vectors: order.map(i => { const v = new Float64Array(n); for (let k = 0; k < n; k++) v[k] = V[k * n + i]; return v; })
+            };
+        }
 
-            // Project data onto components
+        function simplePCA(data, nComponents = 2) {
+            // Exact PCA of standardized features. The eigen-problem is solved in the smaller of the two
+            // dimensions: the m x m covariance when there are fewer features than points, otherwise the
+            // n x n Gram matrix (same components, far less work when there are many features).
+            const n = data.length;
+            const m = data[0].length;
+            const Z = new Float64Array(n * m);
+            const means = new Float64Array(m), stds = new Float64Array(m);
+            for (let i = 0; i < n; i++) { const row = data[i]; for (let j = 0; j < m; j++) means[j] += row[j]; }
+            for (let j = 0; j < m; j++) means[j] /= n;
+            for (let i = 0; i < n; i++) { const row = data[i]; for (let j = 0; j < m; j++) { const d = row[j] - means[j]; stds[j] += d * d; } }
+            for (let j = 0; j < m; j++) stds[j] = Math.sqrt(stds[j] / n) || 1;
+            for (let i = 0; i < n; i++) { const row = data[i]; for (let j = 0; j < m; j++) Z[i * m + j] = (row[j] - means[j]) / stds[j]; }
+
+            let totalVariance = 0;
+            for (let i = 0; i < n * m; i++) totalVariance += Z[i] * Z[i];
+            totalVariance /= (n - 1);
+
+            const nComp = Math.min(nComponents, m, n);
+            const components = [], eigenvalues = [];
+            if (m <= n) {
+                const C = new Float64Array(m * m);
+                for (let i = 0; i < n; i++) {
+                    const o = i * m;
+                    for (let j = 0; j < m; j++) { const zj = Z[o + j]; if (zj === 0) continue; for (let k = j; k < m; k++) C[j * m + k] += zj * Z[o + k]; }
+                }
+                for (let j = 0; j < m; j++) for (let k = j; k < m; k++) { C[j * m + k] /= (n - 1); C[k * m + j] = C[j * m + k]; }
+                const eig = symmetricEigen(C, m);
+                for (let c = 0; c < nComp; c++) { components.push(Array.from(eig.vectors[c])); eigenvalues.push(Math.max(eig.values[c], 0)); }
+            } else {
+                const G = new Float64Array(n * n);
+                for (let i = 0; i < n; i++) for (let k = i; k < n; k++) {
+                    let s = 0; const oi = i * m, ok = k * m;
+                    for (let j = 0; j < m; j++) s += Z[oi + j] * Z[ok + j];
+                    G[i * n + k] = G[k * n + i] = s / (n - 1);
+                }
+                const eig = symmetricEigen(G, n);
+                for (let c = 0; c < nComp; c++) {
+                    const u = eig.vectors[c], v = new Array(m).fill(0);
+                    for (let i = 0; i < n; i++) { const ui = u[i]; if (ui === 0) continue; const o = i * m; for (let j = 0; j < m; j++) v[j] += Z[o + j] * ui; }
+                    let norm = 0; for (let j = 0; j < m; j++) norm += v[j] * v[j]; norm = Math.sqrt(norm) || 1;
+                    components.push(v.map(x => x / norm)); eigenvalues.push(Math.max(eig.values[c], 0));
+                }
+            }
+            // Fix each component's sign (largest loading positive) so results are reproducible
+            for (const v of components) {
+                let big = 0; for (let j = 1; j < v.length; j++) if (Math.abs(v[j]) > Math.abs(v[big])) big = j;
+                if (v[big] < 0) for (let j = 0; j < v.length; j++) v[j] = -v[j];
+            }
             const scores = [];
             for (let i = 0; i < n; i++) {
-                const proj = components.map(comp => {
-                    let sum = 0;
-                    for (let j = 0; j < m; j++) {
-                        sum += centered[i][j] * comp[j];
-                    }
-                    return sum;
-                });
-                scores.push(proj);
+                const o = i * m;
+                scores.push(components.map(v => { let s = 0; for (let j = 0; j < m; j++) s += Z[o + j] * v[j]; return s; }));
             }
-
-            // Compute variance explained percentages
-            const varExplained = eigenvalues.map(ev => (ev / totalVariance) * 100);
-
-            // Return enriched result (scores is backward compatible as an array)
             scores.loadings = components;       // loadings[compIdx][featureIdx]
             scores.eigenvalues = eigenvalues;
-            scores.varExplained = varExplained;  // percentage for each component
+            scores.varExplained = eigenvalues.map(ev => totalVariance > 0 ? (ev / totalVariance) * 100 : 0);
             return scores;
+        }
+
+        // ========== HIDDEN REFERENCE ("ANCHOR") GENES ==========
+        // 100 genes that are never shown to students. They are added to the gene data only when the
+        // brain areas themselves are compared (PCA, UMAP and clustergram of brain areas, and the layout
+        // of gene points), so that region structure reflects the whole genome rather than the 150
+        // hand-picked genes alone. See Data/gene_expression_README.md.
+        let anchorGenes = [];
+        let anchorByRegion = {};
+
+        function parseAnchorCSV(text) {
+            const parsed = Papa.parse(text, { header: true, dynamicTyping: true });
+            const genes = (parsed.meta.fields || []).filter(f => f !== 'Name');
+            const byRegion = {};
+            for (const row of parsed.data) {
+                if (!row.Name) continue;
+                byRegion[row.Name] = Float64Array.from(genes.map(g => Number(row[g]) || 0));
+            }
+            return { genes, byRegion };
+        }
+
+        // Gene data for comparing brain areas: the student-visible genes (150 + any added), followed by
+        // the hidden anchors. colVisible marks which columns students may see.
+        function geneMatrixForStructure() {
+            const vis = metadata.gene_names;
+            const useA = anchorGenes.length > 0;
+            const colLabels = useA ? vis.concat(anchorGenes) : vis.slice();
+            const colVisible = colLabels.map((_, j) => j < vis.length);
+            const matrix = geneExpressionData.map(row => {
+                const r = vis.map(g => row[g] || 0);
+                if (useA) {
+                    const a = anchorByRegion[row.Name];
+                    for (let k = 0; k < anchorGenes.length; k++) r.push(a ? a[k] : 0);
+                }
+                return r;
+            });
+            return { matrix, colLabels, colVisible, nAnchors: useA ? anchorGenes.length : 0 };
+        }
+
+        function anchorNote(dataType) {
+            return (dataType === 'gene' && anchorGenes.length)
+                ? ` Brain-area structure also uses ${anchorGenes.length} hidden reference genes, so it reflects the whole genome; only the course genes are shown.`
+                : '';
         }
 
         // ========== DATA LOADING ==========
@@ -1808,6 +2163,18 @@
 
                 document.getElementById('loading').style.display = 'none';
                 document.getElementById('content').style.display = 'block';
+
+                // Hidden reference genes (optional: the page works without them)
+                try {
+                    const aResp = await fetch('Data/gene_structure_anchors.csv' + cb);
+                    if (aResp.ok) {
+                        const a = parseAnchorCSV(await aResp.text());
+                        anchorGenes = a.genes;
+                        anchorByRegion = a.byRegion;
+                    }
+                } catch (err) {
+                    console.warn('Reference genes not loaded; region structure uses the course genes only.', err);
+                }
 
                 initializeUI();
                 buildStaticVisualizations();
@@ -1903,7 +2270,7 @@
             wrapper.appendChild(dropdown);
 
             renderOptions('');
-            return { setValue(v) { input.value = v; currentValue = v; } };
+            return { setValue(v) { input.value = v; currentValue = v; }, getValue() { return currentValue; } };
         }
 
         // ========== UI INITIALIZATION ==========
@@ -1918,6 +2285,8 @@
                 metadata.gene_names,
                 updateGeneView
             );
+            geneCtrlRef = geneCtrl;
+            initAddGeneUI();
             const dtiCtrl = createSearchableSelect(
                 document.getElementById('dtiTargetSelect'),
                 metadata.dti_regions,
@@ -1973,6 +2342,26 @@
             }
             const initFunc = resolvedFunc || metadata.fmri_functions[0];
 
+            // Tell the student when a selection has no data, instead of silently swapping it
+            const notices = [];
+
+            if (urlRegion && !regionNames.includes(urlRegion)) {
+                notices.push(`<strong>${escapeHtml(urlRegion)}</strong> is not a course region, so the Structure Selector is showing <strong>${initRegion}</strong>.`);
+            } else if (urlRegion && !metadata.dti_regions.includes(urlRegion)) {
+                notices.push(`No DTI (structural connectivity) data for <strong>${escapeHtml(urlRegion)}</strong>: the Human Connectome Project connectome used here does not cover the brainstem, cerebellum, hypothalamus or small nuclei. The DTI Explorer is showing <strong>${initDTI}</strong>; ${escapeHtml(urlRegion)} is left blank on DTI maps.`);
+            }
+            if (urlRegion && regionNames.includes(urlRegion) && !fmriData.some(r => r.Row === urlRegion)) {
+                notices.push(`No fMRI data for <strong>${escapeHtml(urlRegion)}</strong>; it is left blank (white) on the fMRI function maps and absent from the fMRI bar plots.`);
+            }
+            if (urlFunc && !resolvedFunc) {
+                notices.push(`<strong>${escapeHtml(urlFunc)}</strong> is not one of the 50 Neurosynth terms in the course data, so the fMRI Explorer is showing <strong>${initFunc}</strong>.`);
+            }
+            const noticeEl = document.getElementById('selectionNotices');
+            if (noticeEl && notices.length) {
+                noticeEl.innerHTML = '<strong style="color:#f0c77a;">About your selections</strong><ul style="margin:6px 0 0 18px;">' + notices.map(n => `<li style="margin-bottom:4px;">${n}</li>`).join('') + '</ul>';
+                noticeEl.style.display = 'block';
+            }
+
             // Set values and initialize views
             structureCtrl.setValue(initRegion);
             updateStructureView(initRegion);
@@ -1983,6 +2372,15 @@
             fmriCtrl.setValue(initFunc);
             updateFMRIView(initFunc);
             updateDimRed();
+
+            // Genes added in earlier sessions, then a gene passed from the Brain Explorer that is not in the course set
+            restoreAddedGenes().then(async () => {
+                if (!urlGene || metadata.gene_names.includes(urlGene) && !addedGenes.includes(urlGene)) return;
+                const ok = await addGeneFromRepository(urlGene);
+                appendSelectionNotice(ok
+                    ? `<strong>${escapeHtml(urlGene)}</strong> is not one of the 150 course genes, so it was added from the full Allen set (see &ldquo;Add a gene&rdquo; in the Gene Explorer). Check its data-quality note.`
+                    : `<strong>${escapeHtml(urlGene)}</strong> was not measured by the Allen microarray, so the Gene Explorer is showing <strong>${initGene}</strong>. Use the Allen and PubMed links in the Brain Explorer for literature on it.`);
+            });
 
             // Check URL query parameters for UMAP recipe presets
             const urlParams = new URLSearchParams(window.location.search);
@@ -2104,7 +2502,7 @@
                 const row = [];
                 for (const regionTo of sortedRegions) {
                     const dtiRow = dtiData.find(r => r.Row === regionFrom);
-                    row.push(dtiRow && dtiRow[regionTo] ? dtiRow[regionTo] : 0);
+                    row.push(regionFrom === regionTo ? null : (dtiRow && dtiRow[regionTo] ? dtiRow[regionTo] : 0));
                 }
                 connectivity.push(row);
             }
@@ -2147,14 +2545,17 @@
         // Helper: prepare data in both orientations
         function prepareDimRedData(dataType, pointsType) {
             let matrix, rowLabels, colLabels;
+            let colVisible = null;
             if (dataType === 'gene') {
-                colLabels = metadata.gene_names;
+                const g = geneMatrixForStructure();
+                colLabels = g.colLabels;
+                colVisible = g.colVisible;
                 rowLabels = geneExpressionData.map(row => row.Name);
-                matrix = geneExpressionData.map(row => colLabels.map(gene => row[gene] || 0));
+                matrix = g.matrix;
             } else if (dataType === 'dti') {
                 colLabels = metadata.dti_regions;
                 rowLabels = dtiData.map(row => row.Row);
-                matrix = dtiData.map(row => colLabels.map(region => row[region] || 0));
+                matrix = dtiMatrixNoSelf(colLabels);
             } else {
                 colLabels = metadata.fmri_functions;
                 rowLabels = fmriData.map(row => row.Row);
@@ -2162,12 +2563,34 @@
             }
 
             if (pointsType === 'features') {
-                // Transpose: each column (gene/feature) becomes a point, brain areas are the dimensions
+                // Transpose: each column (gene/feature) becomes a point, brain areas are the dimensions.
+                // Hidden reference genes take part in the fit but are not drawn (pointVisible).
                 const transposed = colLabels.map((_, ci) => matrix.map(row => row[ci]));
-                return { sourceData: transposed, pointLabels: colLabels, colLabels: rowLabels, isRegions: false };
+                return { sourceData: transposed, pointLabels: colLabels, colLabels: rowLabels, isRegions: false, pointVisible: colVisible, colVisible: null };
             } else {
-                return { sourceData: matrix, pointLabels: rowLabels, colLabels: colLabels, isRegions: true };
+                return { sourceData: matrix, pointLabels: rowLabels, colLabels: colLabels, isRegions: true, pointVisible: null, colVisible };
             }
+        }
+
+        // Drop hidden reference genes from a PCA result: points (when genes are points) and loadings
+        // (when brain areas are points). Variance explained is that of the full fit.
+        function pcaForDisplay(pca, pointLabels, colLabels, pointVisible, colVisible) {
+            let out = pca, labels = pointLabels, cols = colLabels;
+            if (pointVisible && pointVisible.some(v => !v)) {
+                const keep = pointVisible.map((v, i) => v ? i : -1).filter(i => i >= 0);
+                out = keep.map(i => pca[i]);
+                labels = keep.map(i => pointLabels[i]);
+            } else {
+                out = pca.slice();
+            }
+            out.eigenvalues = pca.eigenvalues;
+            out.varExplained = pca.varExplained;
+            out.loadings = pca.loadings;
+            if (colVisible && colVisible.some(v => !v)) {
+                out.loadings = pca.loadings.map(L => L.filter((_, j) => colVisible[j]));
+                cols = colLabels.filter((_, j) => colVisible[j]);
+            }
+            return { pca: out, pointLabels: labels, colLabels: cols };
         }
 
         // Color points: brain areas use structure colors; features get a uniform accent color
@@ -2186,9 +2609,10 @@
         function updateDimRed() {
             const dataType = document.getElementById('dimredDataType').value;
             const pointsType = document.getElementById('pcaPointsType').value;
-            const { sourceData, pointLabels, isRegions, colLabels } = prepareDimRedData(dataType, pointsType);
-
-            const pca = simplePCA(sourceData, 2);
+            const prep = prepareDimRedData(dataType, pointsType);
+            const isRegions = prep.isRegions;
+            const fit = simplePCA(prep.sourceData, 2);
+            const { pca, pointLabels, colLabels } = pcaForDisplay(fit, prep.pointLabels, prep.colLabels, prep.pointVisible, prep.colVisible);
             const colors = colorDimRedPoints(pointLabels, isRegions);
 
             const pointsLabel = isRegions ? 'Brain Areas' : getFeatureLabel(dataType);
@@ -2197,8 +2621,8 @@
             const pc2Var = pca.varExplained[1] ? pca.varExplained[1].toFixed(1) : '?';
             const descEl = document.getElementById('pcaDescription');
             descEl.textContent = isRegions
-                ? `PCA of brain areas in ${modalityLabel.toLowerCase()} space. Points colored by brain structure. PC1 explains ${pc1Var}% of variance, PC2 explains ${pc2Var}%.`
-                : `PCA of ${pointsLabel.toLowerCase()} with brain areas as dimensions (${modalityLabel.toLowerCase()} data). PC1: ${pc1Var}%, PC2: ${pc2Var}%.`;
+                ? `PCA of brain areas in ${modalityLabel.toLowerCase()} space. Points colored by brain structure. PC1 explains ${pc1Var}% of variance, PC2 explains ${pc2Var}%.${anchorNote(dataType)}`
+                : `PCA of ${pointsLabel.toLowerCase()} with brain areas as dimensions (${modalityLabel.toLowerCase()} data). PC1: ${pc1Var}%, PC2: ${pc2Var}%.${anchorNote(dataType)}`;
 
             const trace = {
                 x: pca.map(p => p[0]),
@@ -2472,13 +2896,17 @@
                 b = 0.7915;
             }
 
-            // --- 1. Compute pairwise Euclidean distances ---
+            // --- 1. Compute pairwise Euclidean distances (flat typed array for speed) ---
+            const X = new Float64Array(n * nFeatures);
+            for (let i = 0; i < n; i++) for (let k = 0; k < nFeatures; k++) X[i * nFeatures + k] = data[i][k];
             const dists = new Float64Array(n * n);
             for (let i = 0; i < n; i++) {
+                const oi = i * nFeatures;
                 for (let j = i + 1; j < n; j++) {
                     let s = 0;
+                    const oj = j * nFeatures;
                     for (let k = 0; k < nFeatures; k++) {
-                        const d = data[i][k] - data[j][k];
+                        const d = X[oi + k] - X[oj + k];
                         s += d * d;
                     }
                     const dist = Math.sqrt(s);
@@ -2491,14 +2919,20 @@
             const knn = [];
             const knnDists = [];
             const k = Math.min(nNeighbors, n - 1);
+            // Keep the k smallest distances per point by insertion (same order as a stable sort, ties by index)
             for (let i = 0; i < n; i++) {
-                const neighbors = [];
+                const bi = new Array(k).fill(-1), bd = new Array(k).fill(Infinity);
+                const row = i * n;
                 for (let j = 0; j < n; j++) {
-                    if (j !== i) neighbors.push({ idx: j, dist: dists[i * n + j] });
+                    if (j === i) continue;
+                    const dj = dists[row + j];
+                    if (!(dj < bd[k - 1])) continue;
+                    let p = k - 1;
+                    while (p > 0 && bd[p - 1] > dj) { bd[p] = bd[p - 1]; bi[p] = bi[p - 1]; p--; }
+                    bd[p] = dj; bi[p] = j;
                 }
-                neighbors.sort((a, b) => a.dist - b.dist);
-                knn.push(neighbors.slice(0, k).map(nb => nb.idx));
-                knnDists.push(neighbors.slice(0, k).map(nb => nb.dist));
+                knn.push(bi);
+                knnDists.push(bd);
             }
 
             // --- 3. Compute fuzzy simplicial set (smooth kNN distances) ---
@@ -2560,17 +2994,11 @@
             const nEdges = edges.length;
 
             // Compute epochs-per-edge: higher-weight edges are sampled more often
-            const maxWeight = Math.max(...edgeWeights);
+            let maxWeight = 0;
+            for (const w of edgeWeights) if (w > maxWeight) maxWeight = w;
             const epochsPerEdge = edgeWeights.map(w => {
                 const ep = Math.round(nEpochs * (w / maxWeight));
                 return Math.max(1, ep);
-            });
-            // For each edge, compute at which epochs it should be sampled
-            const edgeEpochs = epochsPerEdge.map(ep => {
-                const step = nEpochs / ep;
-                const epochs = [];
-                for (let e = 0; e < ep; e++) epochs.push(Math.floor(e * step));
-                return epochs;
             });
 
             // --- 6. Initialize embedding (spectral init fallback: random) ---
@@ -2588,7 +3016,6 @@
 
                 for (let e = 0; e < nEdges; e++) {
                     // Check if this edge should be sampled this epoch
-                    const epList = edgeEpochs[e];
                     // Binary check: is epoch in the list? Use modular approach for speed
                     const step = nEpochs / epochsPerEdge[e];
                     const remainder = epoch % step;
@@ -2688,7 +3115,7 @@
             btn.style.opacity = '0.6';
             statusEl.innerHTML = '<em>Computing UMAP embedding... this may take a few seconds.</em>';
 
-            const { sourceData, pointLabels, isRegions } = prepareDimRedData(dataType, pointsType);
+            const { sourceData, pointLabels: allPointLabels, isRegions, pointVisible } = prepareDimRedData(dataType, pointsType);
 
             // Standardize features before UMAP
             const ns = sourceData.length;
@@ -2712,7 +3139,11 @@
             // Run UMAP asynchronously so the UI doesn't freeze
             setTimeout(() => {
                 try {
-                    const embedding = umapEmbed(standardized, { nNeighbors, minDist, nEpochs, spread, rng });
+                    const fullEmbedding = umapEmbed(standardized, { nNeighbors, minDist, nEpochs, spread, rng });
+                    // Hidden reference genes shape the layout but are not drawn
+                    const keep = pointVisible ? pointVisible.map((v, i) => v ? i : -1).filter(i => i >= 0) : null;
+                    const embedding = keep ? keep.map(i => fullEmbedding[i]) : fullEmbedding;
+                    const pointLabels = keep ? keep.map(i => allPointLabels[i]) : allPointLabels;
 
                     const colors = colorDimRedPoints(pointLabels, isRegions);
 
@@ -2754,7 +3185,8 @@
                     Plotly.newPlot('umapPlot', [trace], layout, PLOTLY_CONFIG);
 
                     const ptDesc = isRegions ? 'Points colored by brain structure.' : `Each point is a ${getFeatureLabel(dataType).toLowerCase().replace(/s$/, '')}.`;
-                    statusEl.innerHTML = `UMAP complete &mdash; n_neighbors=${nNeighbors}, min_dist=${minDist}, ${nEpochs} epochs, spread=${spread}, seed=${seed}. ${ptDesc}`;
+                    const kUsed = Math.min(nNeighbors, fullEmbedding.length - 1);
+                    statusEl.innerHTML = `UMAP complete &mdash; n_neighbors=${nNeighbors}${kUsed < nNeighbors ? ` (capped at ${kUsed}: only ${fullEmbedding.length} points)` : ''}, min_dist=${minDist}, ${nEpochs} epochs, spread=${spread}, seed=${seed}. ${ptDesc}${anchorNote(dataType)}`;
                 } catch (e) {
                     statusEl.innerHTML = `<span style="color:#ff6666;">Error: ${e.message}</span>`;
                 }
@@ -2816,116 +3248,72 @@
         // tree[i] for i < n is a leaf: { id: i, height: 0, leaves: [i] }
         // tree[i] for i >= n is a merge node: { id: i, left, right, height, leaves: [...] }
         function hierarchicalCluster(data, metric, linkage) {
+            // Agglomerative clustering. Same merge rule and tie-breaking as before (closest pair in
+            // order of creation), but distances live in one typed matrix instead of a Map.
             const n = data.length;
             if (n === 0) return { tree: [], order: [] };
             if (n === 1) return { tree: [{ id: 0, height: 0, leaves: [0] }], order: [0] };
 
-            // Build pairwise distance matrix (flat upper-triangle for speed)
-            const distMat = new Float64Array(n * n);
+            const N = 2 * n - 1;
+            const D = new Float64Array(N * N);
             for (let i = 0; i < n; i++) {
                 for (let j = i + 1; j < n; j++) {
                     const d = cgDistance(data[i], data[j], metric);
-                    distMat[i * n + j] = d;
-                    distMat[j * n + i] = d;
+                    D[i * N + j] = d;
+                    D[j * N + i] = d;
                 }
-                distMat[i * n + i] = Infinity;
             }
-
-            // Track cluster sizes for Ward's and average linkage
-            const size = new Float64Array(2 * n - 1);
+            const size = new Float64Array(N);
             for (let i = 0; i < n; i++) size[i] = 1;
-
-            // Active cluster ids
-            const active = new Set();
-            for (let i = 0; i < n; i++) active.add(i);
-
-            // Tree nodes: leaves
+            const ids = [];
+            for (let i = 0; i < n; i++) ids.push(i);
             const tree = [];
             for (let i = 0; i < n; i++) tree.push({ id: i, height: 0, leaves: [i] });
 
-            // Distance between active clusters (expanding as we add merge nodes)
-            // Use a Map keyed by "i,j" for efficiency with sparse active set
-            const clusterDist = new Map();
-            for (let i = 0; i < n; i++) {
-                for (let j = i + 1; j < n; j++) {
-                    clusterDist.set(i * (2 * n) + j, distMat[i * n + j]);
-                    clusterDist.set(j * (2 * n) + i, distMat[i * n + j]);
-                }
-            }
-
-            function getDist(a, b) {
-                if (a === b) return Infinity;
-                return clusterDist.get(a * (2 * n) + b) || Infinity;
-            }
-            function setDist(a, b, v) {
-                clusterDist.set(a * (2 * n) + b, v);
-                clusterDist.set(b * (2 * n) + a, v);
-            }
-
             let nextId = n;
-            while (active.size > 1) {
-                // Find closest pair
-                let minD = Infinity, mi = -1, mj = -1;
-                const ids = [...active];
-                for (let ii = 0; ii < ids.length; ii++) {
-                    for (let jj = ii + 1; jj < ids.length; jj++) {
-                        const d = getDist(ids[ii], ids[jj]);
-                        if (d < minD) { minD = d; mi = ids[ii]; mj = ids[jj]; }
+            while (ids.length > 1) {
+                let minD = Infinity, ai = -1, bj = -1;
+                const L = ids.length;
+                for (let ii = 0; ii < L; ii++) {
+                    const row = ids[ii] * N;
+                    for (let jj = ii + 1; jj < L; jj++) {
+                        const d = D[row + ids[jj]];
+                        if (d < minD) { minD = d; ai = ii; bj = jj; }
                     }
                 }
-
-                // Create merge node
+                if (ai < 0) { ai = 0; bj = 1; minD = D[ids[0] * N + ids[1]]; }
+                const mi = ids[ai], mj = ids[bj];
                 const mergeId = nextId++;
-                const leftNode = tree[mi];
-                const rightNode = tree[mj];
-                const mergeNode = {
-                    id: mergeId,
-                    left: leftNode,
-                    right: rightNode,
-                    height: minD,
-                    leaves: leftNode.leaves.concat(rightNode.leaves)
-                };
-                tree.push(mergeNode);
+                const leftNode = tree[mi], rightNode = tree[mj];
+                tree.push({ id: mergeId, left: leftNode, right: rightNode, height: minD, leaves: leftNode.leaves.concat(rightNode.leaves) });
                 size[mergeId] = size[mi] + size[mj];
-
-                active.delete(mi);
-                active.delete(mj);
-
-                // Compute distances from new cluster to all remaining
-                for (const k of active) {
+                ids.splice(bj, 1);
+                ids.splice(ai, 1);
+                const ni = size[mi], nj = size[mj];
+                for (const k of ids) {
+                    const dik = D[mi * N + k], djk = D[mj * N + k], nk = size[k];
                     let newDist;
-                    const dik = getDist(mi, k);
-                    const djk = getDist(mj, k);
-                    const ni = size[mi], nj = size[mj], nk = size[k];
-
-                    if (linkage === 'single') {
-                        newDist = Math.min(dik, djk);
-                    } else if (linkage === 'complete') {
-                        newDist = Math.max(dik, djk);
-                    } else if (linkage === 'ward') {
+                    if (linkage === 'single') newDist = Math.min(dik, djk);
+                    else if (linkage === 'complete') newDist = Math.max(dik, djk);
+                    else if (linkage === 'ward') {
                         const ntotal = ni + nj + nk;
-                        newDist = Math.sqrt(
-                            ((ni + nk) * dik * dik + (nj + nk) * djk * djk - nk * minD * minD) / ntotal
-                        );
-                    } else {
-                        // average
-                        newDist = (dik * ni + djk * nj) / (ni + nj);
-                    }
-                    setDist(mergeId, k, newDist);
+                        newDist = Math.sqrt(((ni + nk) * dik * dik + (nj + nk) * djk * djk - nk * minD * minD) / ntotal);
+                    } else newDist = (dik * ni + djk * nj) / (ni + nj);
+                    D[mergeId * N + k] = newDist;
+                    D[k * N + mergeId] = newDist;
                 }
-
-                active.add(mergeId);
+                ids.push(mergeId);
             }
 
             const root = tree[tree.length - 1];
-
-            // Extract leaf order via in-order traversal
-            function getOrder(node) {
-                if (node.leaves.length === 1) return node.leaves;
-                return getOrder(node.left).concat(getOrder(node.right));
+            const order = [];
+            const stack = [root];
+            while (stack.length) {
+                const node = stack.pop();
+                if (node.leaves.length === 1) order.push(node.leaves[0]);
+                else { stack.push(node.right); stack.push(node.left); }
             }
-
-            return { tree, root, order: getOrder(root) };
+            return { tree, root, order };
         }
 
         // --- Global state for clustergram ---
@@ -3269,8 +3657,9 @@
             const zMatrix = cgState.matrix;
             let vecA, vecB;
             if (item1.axis === 'row') {
-                vecA = zMatrix[item1.idx];
-                vecB = zMatrix[item2.idx];
+                const rowM = cgState.rowMatrix || zMatrix;   // brain areas: same columns the dendrogram used
+                vecA = rowM[item1.idx];
+                vecB = rowM[item2.idx];
             } else {
                 vecA = zMatrix.map(row => row[item1.idx]);
                 vecB = zMatrix.map(row => row[item2.idx]);
@@ -3321,17 +3710,27 @@
             const dataType = document.getElementById('clustergramDataType').value;
             const metric = document.getElementById('cgDistMetric').value;
             const linkage = document.getElementById('cgLinkage').value;
+            const wardNote = document.getElementById('cgWardNote');
+            if (wardNote) wardNote.style.display = (linkage === 'ward' && metric !== 'euclidean') ? 'block' : 'none';
+            const anchorNoteEl = document.getElementById('cgAnchorNote');
+            if (anchorNoteEl) {
+                const note = anchorNote(dataType);
+                anchorNoteEl.textContent = note ? 'Brain areas (rows) are clustered on the course genes plus ' + anchorGenes.length + ' hidden reference genes, so their grouping reflects the whole genome; the columns show only the course genes.' : '';
+                anchorNoteEl.style.display = note ? 'block' : 'none';
+            }
 
-            let matrix, rowLabels, colLabels;
+            let matrix, rowLabels, colLabels, colVisible = null;
 
             if (dataType === 'gene') {
-                colLabels = metadata.gene_names;
+                const g = geneMatrixForStructure();
+                colLabels = g.colLabels;
+                colVisible = g.colVisible;
                 rowLabels = geneExpressionData.map(r => r.Name);
-                matrix = geneExpressionData.map(r => colLabels.map(g => r[g] || 0));
+                matrix = g.matrix;
             } else if (dataType === 'dti') {
                 colLabels = metadata.dti_regions;
                 rowLabels = dtiData.map(r => r.Row);
-                matrix = dtiData.map(r => colLabels.map(c => r[c] || 0));
+                matrix = dtiMatrixNoSelf(colLabels);
             } else {
                 colLabels = metadata.fmri_functions;
                 rowLabels = fmriData.map(r => r.Row);
@@ -3353,10 +3752,16 @@
                 for (let i = 0; i < nR; i++) { const d = matrix[i][j] - means[j]; s += d * d; }
                 stds[j] = Math.sqrt(s / nR) || 1;
             }
-            const zMatrix = matrix.map(row => row.map((v, j) => (v - means[j]) / stds[j]));
+            const zFull = matrix.map(row => row.map((v, j) => (v - means[j]) / stds[j]));
 
-            // Cluster rows and columns
-            const rowResult = hierarchicalCluster(zMatrix, metric, linkage);
+            // Brain areas (rows) are clustered on all columns, including hidden reference genes;
+            // only the student-visible columns are shown and clustered as columns.
+            const rowResult = hierarchicalCluster(zFull, metric, linkage);
+            let zMatrix = zFull;
+            if (colVisible && colVisible.some(v => !v)) {
+                zMatrix = zFull.map(row => row.filter((_, j) => colVisible[j]));
+                colLabels = colLabels.filter((_, j) => colVisible[j]);
+            }
             const transposed = colLabels.map((_, ci) => zMatrix.map(row => row[ci]));
             const colResult = hierarchicalCluster(transposed, metric, linkage);
 
@@ -3370,6 +3775,7 @@
             cgState.rowLabels = rowLabels;
             cgState.colLabels = colLabels;
             cgState.matrix = zMatrix;
+            cgState.rowMatrix = zFull;
             cgState.dataType = dataType;
             cgState.selectedLabels = [];
 
@@ -3605,9 +4011,11 @@
         }
 
         // ========== STRUCTURE SELECTOR ==========
+        let lastStructureName = null;
         function updateStructureView(regionName) {
             const region = metadata.region_metadata.find(r => r.Name === regionName);
             if (!region) return;
+            lastStructureName = regionName;
 
             const geneRow = geneExpressionData.find(r => r.Name === regionName);
             if (!geneRow) return;
@@ -3624,6 +4032,8 @@
                 <tr><td>Abbreviation</td><td>${region.structure_abbreviation}</td></tr>
                 <tr><td>Top-Level Structure</td><td>${region.top_level_structure_name}</td></tr>
                 <tr><td>Brain Map ID</td><td>${region['Brain Map ID-1']}</td></tr>
+                <tr><td>Allen tissue samples</td><td>${region.n_allen_samples !== undefined ? region.n_allen_samples : 'n/a'}${region.n_allen_samples < 5 ? ' &mdash; <span style="color:#f0c77a;">few samples: gene values for this region are less reliable</span>' : ''}</td></tr>
+                <tr><td>Data available</td><td>Genes ${metadata.dti_regions.includes(region.Name) ? '&middot; DTI' : '&middot; <span style="color:#f19a90;">no DTI</span>'} ${fmriData.some(r => r.Row === region.Name) ? '&middot; fMRI' : '&middot; <span style="color:#f19a90;">no fMRI</span>'}</td></tr>
             </table>`;
 
             // Brain area image from PNG
@@ -3752,7 +4162,8 @@
                 y: sorted.map(d => d.value),
                 type: 'bar',
                 marker: { color: colors },
-                hovertemplate: '<b>%{x}</b><br>Expression: %{y:.2f}<extra></extra>'
+                customdata: sorted.map(d => { const m = metadata.region_metadata.find(r => r.Name === d.region); return m && m.n_allen_samples !== undefined ? m.n_allen_samples : 'n/a'; }),
+                hovertemplate: '<b>%{x}</b><br>Expression: %{y:.2f}<br>Allen samples: %{customdata}<extra></extra>'
             };
 
             const layout2 = {
@@ -3764,11 +4175,15 @@
             };
 
             const safeName = geneName.replace(/\s+/g, '_');
+            const isAdded = addedGenes.includes(geneName);
             let html = `<div id="geneHistogram" class="chart-container"></div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('geneHistogram', 'gene_histogram_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('geneHistogram', 'gene_histogram_${safeName}')">&#128247; Save as JPG</button></div>`;
             html += `<div id="geneBarPlot" class="chart-container"></div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('geneBarPlot', 'gene_barplot_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('geneBarPlot', 'gene_barplot_${safeName}')">&#128247; Save as JPG</button></div>`;
-            html += `<div style="margin-top: 20px; text-align: center;">
+            if (isAdded) html += `<div style="margin-top: 20px; text-align: center;">
+                <div id="geneBrainMapFallback"><canvas id="geneBrainMap" style="width: 100%; max-width: 800px;"></canvas></div>
+            </div><div class="export-group"><button class="export-btn" onclick="saveCanvasAsPNG('geneBrainMap', 'gene_map_${safeName}')">&#128190; Save Brain Map as PNG</button></div>`;
+            else html += `<div style="margin-top: 20px; text-align: center;">
                 <img id="geneBrainImg"
                      src="Data/gene-maps/${safeName}_expression_map.png"
                      alt="Gene expression map: ${geneName}"
@@ -3778,13 +4193,24 @@
                     <canvas id="geneBrainMap" style="width: 100%; max-width: 800px;"></canvas>
                 </div>
             </div>`;
-            html += `<div class="export-group"><button class="export-btn" onclick="saveCanvasAsPNG('geneBrainMap', 'gene_map_${safeName}')">&#128190; Save Brain Map as PNG</button><button class="export-btn" onclick="saveImageAsJPG('geneBrainImg', 'gene_map_${safeName}')">&#128247; Save as JPG</button></div>`;
+            if (!isAdded) html += `<div class="export-group"><button class="export-btn" onclick="saveCanvasAsPNG('geneBrainMap', 'gene_map_${safeName}')">&#128190; Save Brain Map as PNG</button><button class="export-btn" onclick="saveImageAsJPG('geneBrainImg', 'gene_map_${safeName}')">&#128247; Save as JPG</button></div>`;
 
+            // Data notes: unusual genes and regions resting on few Allen samples
+            const thin = metadata.region_metadata.filter(r => (r.n_allen_samples || 0) > 0 && r.n_allen_samples < 5)
+                .map(r => `${r.Name} (${r.n_allen_samples})`);
+            let note = '';
+            if (GENE_DATA_NOTES[geneName]) note += `<p><strong>${geneName}:</strong> ${GENE_DATA_NOTES[geneName]}.</p>`;
+            const q = geneQualityInfo(geneName);
+            if (q && (q.ds < 0.2 || q.det < 0.5)) note += `<p><strong>Weak data for ${geneName}:</strong> ${q.ds < 0.2 ? 'its regional pattern differs a lot between the six donors' : 'it is detected above background in fewer than half of the tissue samples'}, so treat the pattern with caution.</p>`;
+            if (thin.length) note += `<p>Values for some regions rest on fewer than 5 Allen tissue samples and are less reliable: ${thin.join(', ')}. Hover over a bar to see each region&rsquo;s sample count.</p>`;
+            if (note) html = `<div class="data-note">${note}</div>` + html;
+            if (q) html = `<p class="gene-quality"><strong>Data quality:</strong> differential stability ${q.ds.toFixed(2)} (how similar the regional pattern is across the six Allen donors; above 0.5 is reproducible, below 0.2 is mostly noise) &middot; detected in ${Math.round(q.det * 100)}% of tissue samples${q.added ? ' &middot; <em>added by you from the full Allen set</em>' : ''}.</p>` + html;
             document.getElementById('geneContent').innerHTML = html;
 
             Plotly.newPlot('geneHistogram', [trace1], layout1, PLOTLY_CONFIG);
             Plotly.newPlot('geneBarPlot', [trace2], layout2, PLOTLY_CONFIG);
 
+            if (isAdded) drawGeneOnBrainMap('geneBrainMap', geneName);
             // Draw canvas fallback in case PNG is missing
             const geneImg = document.getElementById('geneBrainImg');
             if (geneImg) {
@@ -3799,10 +4225,11 @@
         function updateDTIView(targetRegion) {
             const regionIndex = metadata.dti_regions.indexOf(targetRegion);
             const values = dtiData.map(row => row[targetRegion] || 0);
+            const histValues = dtiData.filter(row => row.Row !== targetRegion).map(row => row[targetRegion] || 0);
 
             // Histogram
             const trace1 = {
-                x: values,
+                x: histValues,
                 type: 'histogram',
                 marker: { color: '#26a65b' },
                 hovertemplate: 'Range: %{x:.3f}<br>Count: %{y}<extra></extra>'
@@ -3817,7 +4244,8 @@
             };
 
             // Bar plot
-            const sorted = metadata.dti_regions.map((region, i) => ({ region, value: values[i] }))
+            const sorted = dtiData.map((row, i) => ({ region: row.Row, value: values[i] }))
+                .filter(d => d.region !== targetRegion)
                 .sort((a, b) => b.value - a.value);
 
             const colors = sorted.map(d => {
@@ -3878,7 +4306,7 @@
         function updateFMRIView(funcName) {
             const funcIndex = metadata.fmri_functions.indexOf(funcName);
             const values = fmriData.map(row => row[funcName] || 0);
-            const regions = metadata.dti_regions;
+            const regions = fmriData.map(row => row.Row);
 
             // Histogram
             const trace1 = {
@@ -3892,7 +4320,7 @@
                 ...PLOTLY_DARK_LAYOUT,
                 height: 300,
                 title: `${funcName} - Distribution`,
-                xaxis: { title: 'Function Value' },
+                xaxis: { title: 'Association z (mean)' },
                 yaxis: { title: 'Count' }
             };
 
@@ -3919,7 +4347,7 @@
                 height: 500,
                 margin: { l: 50, r: 50, t: 50, b: 150 },
                 xaxis: { tickangle: 45 },
-                yaxis: { title: 'Function Value' }
+                yaxis: { title: 'Association z (mean)' }
             };
 
             const safeName = funcName.replace(/\s+/g, '_');
@@ -3939,6 +4367,8 @@
             </div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="saveCanvasAsPNG('fmriBrainMap', 'fmri_map_${safeName}')">&#128190; Save Brain Map as PNG</button><button class="export-btn" onclick="saveImageAsJPG('fmriBrainImg', 'fmri_map_${safeName}')">&#128247; Save as JPG</button></div>`;
 
+            const ti = FMRI_TERM_INFO[funcName];
+            if (ti) html = `<div class="data-note"><p><strong>Neurosynth term &ldquo;${ti.term}&rdquo;:</strong> meta-analysis of <strong>${ti.n}</strong> studies${ti.n < 150 ? ' &mdash; a smaller literature, so the map is noisier' : ''}. <a href="${ti.url}" target="_blank" rel="noopener" style="color:#0779be;">Open on neurosynth.org</a></p></div>` + html;
             document.getElementById('fmriContent').innerHTML = html;
 
             Plotly.newPlot('fmriHistogram', [trace1], layout1, PLOTLY_CONFIG);
