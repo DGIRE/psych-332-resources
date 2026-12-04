@@ -4939,25 +4939,24 @@
             if (!labeledBrainMap) return null;
             const W = labeledBrainMap.width, H = labeledBrainMap.height;
             if (!decodedBrainMap) decodedBrainMap = decodeRLE(labeledBrainMap.rle_rows, W, H);
-            if (!courseRegionNames) courseRegionNames = new Set(metadata.region_metadata.map(r => r.Name));
-            const look = (xx, yy) => {
-                if (xx < 0 || yy < 0 || xx >= W || yy >= H) return null;
-                const row = decodedBrainMap[yy];
-                if (!row || xx >= row.length) return null;
-                const name = PIXEL_TO_REGION[effectivePixelId(row[xx], xx, yy)];
-                return name && courseRegionNames.has(name) ? name : null;
-            };
-            x = Math.round(x); y = Math.round(y);
-            let hit = look(x, y);
-            // On an outline or label, take the nearest region within a few pixels
-            for (let r = 1; !hit && r <= 6; r++) {
-                for (let dy = -r; dy <= r && !hit; dy++) {
-                    for (let dx = -r; dx <= r && !hit; dx++) {
-                        if (Math.max(Math.abs(dx), Math.abs(dy)) === r) hit = look(x + dx, y + dy);
+            const hm = getHitMap();
+            const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= W || yy >= H) ? 0 : hm[yy * W + xx];
+            x = Math.floor(x); y = Math.floor(y);
+            let v = at(x, y);
+            // On a drawn line between regions, take the nearest region within 3 map pixels
+            if (v === 255) {
+                v = 0;
+                for (let r = 1; !v && r <= 3; r++) {
+                    for (let dy = -r; dy <= r && !v; dy++) {
+                        for (let dx = -r; dx <= r && !v; dx++) {
+                            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+                            const w = at(x + dx, y + dy);
+                            if (w && w !== 255) v = w;
+                        }
                     }
                 }
             }
-            return hit;
+            return v && v !== 255 ? regionIndexNames[v - 1] : null;
         }
 
         // ========== HOVER INFORMATION ON BRAIN MAPS ==========
@@ -5103,7 +5102,7 @@
             dti:  { bar: 'dtiBarPlot',  maps: ['dtiBrainImg',  'dtiBrainMap'],  hint: 'dtiMarkHint' },
             fmri: { bar: 'fmriBarPlot', maps: ['fmriBrainImg', 'fmriBrainMap'], hint: 'fmriMarkHint' }
         };
-        let regionIndexMap = null, regionIndexNames = null;
+        let regionIndexMap = null, regionIndexNames = null, regionBoxes = null, hitMap = null;
 
         // One byte per map pixel: 1-based index of the course region it belongs to (0 = none).
         // Only labelled pixels count here: the cerebellum shortcut used for hovering (unlabelled
@@ -5125,6 +5124,13 @@
                     if (v === undefined) { const nm = PIXEL_TO_REGION[pid]; v = byPixelId[pid] = (nm && idOf.get(nm)) || 0; }
                     if (v) out[y * W + x] = v;
                 }
+            }
+            // bounding box of each region, for the per-region work below
+            regionBoxes = regionIndexNames.map(() => [W, -1, H, -1]);
+            for (let i = 0; i < out.length; i++) {
+                const v = out[i]; if (!v) continue;
+                const x = i % W, y = (i - x) / W, bx = regionBoxes[v - 1];
+                if (x < bx[0]) bx[0] = x; if (x > bx[1]) bx[1] = x; if (y < bx[2]) bx[2] = y; if (y > bx[3]) bx[3] = y;
             }
             regionIndexMap = out;
             return out;
@@ -5154,26 +5160,20 @@
             return out;
         }
 
-        // The mark round a region: a red ring r map pixels wide just outside it (code 1), edged on
-        // both sides by a dark line h pixels wide (code 2) so it shows on red and on white alike
-        function regionRing(name, r, h) {
-            if (!labeledBrainMap) return null;
+        // How far small gaps (drawn outline and fold lines) are closed when shaping a region
+        function regionClosing(name) { return name === 'cerebellar cortex' ? 14 : 3; }
+
+        // A region's shape as used for the red mark and for hovering and clicking: its labelled
+        // pixels with gaps up to ~2c pixels closed, in a box padded by pad pixels
+        function regionClosedShape(id, pad) {
             const W = labeledBrainMap.width, H = labeledBrainMap.height;
             const lab = getRegionIndexMap();
-            const id = regionIndexNames.indexOf(name) + 1;
-            if (!id) return null;
-            let x0 = W, x1 = -1, y0 = H, y1 = -1;
-            for (let i = 0; i < lab.length; i++) {
-                if (lab[i] !== id) continue;
-                const x = i % W, y = (i - x) / W;
-                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-            }
-            if (x1 < 0) return null;
-            // close gaps up to ~6 px (outline lines); the cerebellum's folds need a wider closing
-            const c = name === 'cerebellar cortex' ? 14 : 3;
-            const e = r + h + c + 1;
-            const bx0 = Math.max(0, x0 - e), bx1 = Math.min(W - 1, x1 + e);
-            const by0 = Math.max(0, y0 - e), by1 = Math.min(H - 1, y1 + e);
+            const box = regionBoxes[id - 1];
+            if (!box || box[1] < 0) return null;
+            const c = regionClosing(regionIndexNames[id - 1]);
+            const e = pad + c + 1;
+            const bx0 = Math.max(0, box[0] - e), bx1 = Math.min(W - 1, box[1] + e);
+            const by0 = Math.max(0, box[2] - e), by1 = Math.min(H - 1, box[3] + e);
             const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1;
             const mask = new Uint8Array(bw * bh);
             for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) mask[y * bw + x] = lab[(y + by0) * W + x + bx0] === id ? 1 : 0;
@@ -5182,6 +5182,19 @@
             for (let i = 0; i < dc.length; i++) dc[i] = dc[i] ? 0 : 1;
             const ec = dilateMask(dc, bw, bh, c);
             for (let i = 0; i < mask.length; i++) mask[i] = ec[i] ? 0 : 1;
+            return { bx0, by0, bw, bh, mask };
+        }
+
+        // The mark round a region: a red ring r map pixels wide just outside its shape (code 1),
+        // edged on both sides by a dark line h pixels wide (code 2) so it shows on red and on white
+        function regionRing(name, r, h) {
+            if (!labeledBrainMap) return null;
+            getRegionIndexMap();
+            const id = regionIndexNames.indexOf(name) + 1;
+            if (!id) return null;
+            const S = regionClosedShape(id, r + h);
+            if (!S) return null;
+            const { bx0, by0, bw, bh, mask } = S;
             const d1 = dilateMask(mask, bw, bh, r);
             const red = new Uint8Array(bw * bh);
             for (let i = 0; i < red.length; i++) red[i] = d1[i] && !mask[i] ? 1 : 0;
@@ -5189,6 +5202,34 @@
             const ring = new Uint8Array(bw * bh);
             for (let i = 0; i < ring.length; i++) ring[i] = red[i] ? 1 : (d2[i] ? 2 : 0);
             return { bx0, by0, bw, bh, ring };
+        }
+
+        // What is under each map pixel for hovering and clicking, matching the red marks:
+        // 1..62 = region (its closed shape), 255 = a drawn line outside every shape, 0 = nothing
+        function getHitMap() {
+            if (hitMap) return hitMap;
+            const W = labeledBrainMap.width, H = labeledBrainMap.height;
+            const lab = getRegionIndexMap();
+            const hm = new Uint8Array(W * H);
+            for (let y = 0; y < H; y++) {
+                const row = decodedBrainMap[y];
+                for (let x = 0; x < W; x++) {
+                    const i = y * W + x;
+                    if (lab[i]) hm[i] = lab[i];
+                    else if (row && row[x] === 0) hm[i] = 255;     // outline pixels are labelled 0
+                }
+            }
+            for (let id = 1; id <= regionIndexNames.length; id++) {
+                const S = regionClosedShape(id, 0);
+                if (!S) continue;
+                for (let y = 0; y < S.bh; y++) for (let x = 0; x < S.bw; x++) {
+                    if (!S.mask[y * S.bw + x]) continue;
+                    const i = (y + S.by0) * W + x + S.bx0;
+                    if (hm[i] === 0 || hm[i] === 255) hm[i] = id;  // labelled pixels keep their own region
+                }
+            }
+            hitMap = hm;
+            return hm;
         }
 
         // Put a map picture or canvas in a wrapper with a transparent canvas on top for the mark

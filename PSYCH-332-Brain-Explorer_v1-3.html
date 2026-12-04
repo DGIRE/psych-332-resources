@@ -3688,7 +3688,8 @@ if ('serviceWorker' in navigator) {
 
 // ===== Hover labels on the course-map thumbnails (Data/area-selection pictures) =====
 // The pictures (959 x 346) show the labelled brain map scaled by 0.45 and offset by (16, 45) px;
-// Data/region_pixel_lookup.json gives the course region under each map pixel.
+// Data/region_pixel_lookup.json gives the course region under each map pixel (same shapes as the
+// red region marks on the Data Analysis page; 255 = a drawn line, 0 = nothing).
 (function () {
   const LAYOUT = { refHeight: 346, scale: 0.45, offsetX: 16, offsetY: 45 };
   let lookup = null, loading = null;
@@ -3708,12 +3709,18 @@ if ('serviceWorker' in navigator) {
     const rect = img.getBoundingClientRect(), k = img.naturalHeight / LAYOUT.refHeight;
     const px = (ev.clientX - rect.left) * img.naturalWidth / rect.width / k;
     const py = (ev.clientY - rect.top) * img.naturalHeight / rect.height / k;
-    let x = Math.round((px - LAYOUT.offsetX) / LAYOUT.scale), y = Math.round((py - LAYOUT.offsetY) / LAYOUT.scale);
+    const x = Math.floor((px - LAYOUT.offsetX) / LAYOUT.scale), y = Math.floor((py - LAYOUT.offsetY) / LAYOUT.scale);
     const at = (xx, yy) => (xx < 0 || yy < 0 || xx >= lookup.W || yy >= lookup.H) ? 0 : lookup.px[yy * lookup.W + xx];
     let v = at(x, y);
-    for (let r = 1; !v && r <= 6; r++) for (let dy = -r; dy <= r && !v; dy++) for (let dx = -r; dx <= r && !v; dx++)
-      if (Math.max(Math.abs(dx), Math.abs(dy)) === r) v = at(x + dx, y + dy);
-    return v ? lookup.names[v - 1] : null;
+    // 255 = a drawn line between regions: take the nearest region within 3 map pixels
+    if (v === 255) {
+      v = 0;
+      for (let r = 1; !v && r <= 3; r++) for (let dy = -r; dy <= r && !v; dy++) for (let dx = -r; dx <= r && !v; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const w = at(x + dx, y + dy); if (w && w !== 255) v = w;
+      }
+    }
+    return v && v !== 255 ? lookup.names[v - 1] : null;
   }
   function tip() {
     let el = document.getElementById('mapHoverTip');
