@@ -5194,6 +5194,17 @@
             return best ? { ...best, n: keys.length } : { missing: true };
         }
 
+        // DTI: make the marked region the seed. Its own map then shows its connections; the region
+        // itself is the dark seed on the map and has no bar, so the mark is cleared.
+        function makeMarkedRegionSeed() {
+            const region = markedRegion.dti;
+            if (!region || !metadata.dti_regions.includes(region) || region === currentMapKey.dti) return;
+            lastJump.dti = { seed: region };
+            markedRegion.dti = null;
+            if (dtiCtrlRef) dtiCtrlRef.setValue(region);
+            updateDTIView(region);
+        }
+
         function jumpToExtreme(section, dir) {
             const region = markedRegion[section];
             if (!region) return;
@@ -5223,14 +5234,19 @@
                 html += btn(1, '&#9650; Gene with highest z', region ? `in ${R}` : 'mark a region first', !region || missing);
                 html += btn(-1, '&#9660; Gene with lowest z', region ? `in ${R}` : 'mark a region first', !region || missing);
             } else if (section === 'dti') {
-                html += btn(1, '&#9650; Strongest connection', region ? `show the seed region whose map gives ${R} its highest value` : 'mark a region first', !region || missing);
-                if (region && missing) note = `${R} has no DTI data, so there is no connection map to look up.`;
+                const isSeed = region && region === currentMapKey.dti;
+                html += `<button type="button" class="map-action-btn" ${!region || missing || isSeed ? 'disabled' : ''} onclick="makeMarkedRegionSeed()">&#9654; Make it the seed<span class="sub">${region ? `show the connections of ${R}` : 'mark a region first'}</span></button>`;
+                if (region && missing) note = `${R} has no DTI data, so it cannot be a seed.`;
+                else if (isSeed) note = `${R} is already the seed.`;
             } else {
                 html += btn(1, '&#9650; Function with highest value', region ? `in ${R}` : 'mark a region first', !region || missing);
                 if (region && missing) note = `${R} has no fMRI data.`;
             }
             const J = lastJump[section];
-            if (region && J && J.region === region) {
+            if (section === 'dti') {
+                if (!region && J && J.seed && J.seed === currentMapKey.dti)
+                    note = `Seed set to <b>${escapeHtml(J.seed)}</b>: the bars and map now show its connections with the other 42 DTI regions. Mark another region to make it the seed.`;
+            } else if (region && J && J.region === region) {
                 if (J.key === null) note = section === 'dti'
                     ? `None of the other DTI regions has a connection with ${R}.`
                     : `No function has a specific association with ${R}.`;
@@ -5242,7 +5258,7 @@
                     note = `Showing <b>${escapeHtml(J.key)}</b>: ${R} = ${val}, the ${what}.`;
                 }
             }
-            if (!region) note = 'Click a bar or a region on the map to mark it, then use the button' + (section === 'gene' ? 's' : '') + ' to find its ' + (section === 'gene' ? 'highest- and lowest-expressed genes.' : section === 'dti' ? 'strongest connection.' : 'strongest function.');
+            if (!region && !note) note = 'Click a bar or a region on the map to mark it, then use the button' + (section === 'gene' ? 's' : '') + (section === 'gene' ? ' to find its highest- and lowest-expressed genes.' : section === 'dti' ? ' to make it the seed.' : ' to find its strongest function.');
             box.innerHTML = html + (note ? `<div class="map-action-note">${note}</div>` : '');
         }
 
