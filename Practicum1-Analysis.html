@@ -215,6 +215,15 @@
         .mark-hint { color: #8aacc8; font-size: 12.5px; margin: 4px 0 0; text-align: center; }
         .mark-hint .mark-current { color: #ff5a5a; font-weight: 600; }
         .zoom-row { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px; }
+        .map-with-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; margin-top: 20px; }
+        .map-with-actions > .map-main { flex: 1 1 520px; max-width: 800px; text-align: center; }
+        .map-actions { flex: 0 0 210px; display: flex; flex-direction: column; gap: 10px; }
+        .map-action-btn { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(7,121,190,0.6); background: rgba(7,121,190,0.18); color: #e8eef5; font-size: 13.5px; font-weight: 600; cursor: pointer; line-height: 1.3; }
+        .map-action-btn:hover:not(:disabled) { background: rgba(7,121,190,0.35); }
+        .map-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .map-action-btn .sub { display: block; font-weight: 400; font-size: 12px; color: #a9c4dc; margin-top: 2px; }
+        .map-action-note { color: #8aacc8; font-size: 12.5px; line-height: 1.4; }
+        .map-action-note b { color: #e8eef5; }
         .zoom-row > div { flex: 1 1 300px; min-width: 280px; }
         .chart-container.zoom-chart { min-height: 0; height: 280px; }
         .provenance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
@@ -2309,11 +2318,13 @@
                 metadata.dti_regions,
                 updateDTIView
             );
+            dtiCtrlRef = dtiCtrl;
             const fmriCtrl = createSearchableSelect(
                 document.getElementById('fmriSelect'),
                 metadata.fmri_functions,
                 updateFMRIView
             );
+            fmriCtrlRef = fmriCtrl;
 
             // Dimensionality reduction (only 3 options, keep as regular select)
             document.getElementById('dimredDataType').addEventListener('change', () => updateDimRed());
@@ -2529,7 +2540,9 @@
                 for (const id of ['geneExpressionHeatmap', 'dtiHeatmap', 'clustergramPlot']) {
                     const el = document.getElementById(id);
                     if (el && el.data && el._squareMargin && el.clientWidth) {
-                        Plotly.Plots.resize(el).then(() => Plotly.relayout(el, { height: squareHeight(id, el._squareMargin) }));
+                        // width and height together in one step: resizing the width first and the height
+                        // afterwards leaves an in-between shape the clustergram's linked axes cannot draw
+                        Plotly.relayout(el, { width: el.clientWidth, height: squareHeight(id, el._squareMargin) });
                     }
                 }
             }, 200);
@@ -4274,6 +4287,7 @@
 
         // ========== GENE EXPLORER ==========
         function updateGeneView(geneName) {
+            currentMapKey.gene = geneName;
             const values = geneExpressionData.map(r => r[geneName] || 0);
             const regions = geneExpressionData.map(r => r.Name);
 
@@ -4326,10 +4340,10 @@
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('geneHistogram', 'gene_histogram_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('geneHistogram', 'gene_histogram_${safeName}')">&#128247; Save as JPG</button></div>`;
             html += `<div id="geneBarPlot" class="chart-container"></div><p id="geneMarkHint" class="mark-hint"></p>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('geneBarPlot', 'gene_barplot_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('geneBarPlot', 'gene_barplot_${safeName}')">&#128247; Save as JPG</button></div>`;
-            if (isAdded) html += `<div style="margin-top: 20px; text-align: center;">
+            if (isAdded) html += `<div class="map-with-actions"><div class="map-main">
                 <div id="geneBrainMapFallback"><canvas id="geneBrainMap" style="width: 100%; max-width: 800px;"></canvas></div>
-            </div><div class="export-group"><button class="export-btn" onclick="saveCanvasAsPNG('geneBrainMap', 'gene_map_${safeName}')">&#128190; Save Brain Map as PNG</button></div>`;
-            else html += `<div style="margin-top: 20px; text-align: center;">
+            </div><div class="map-actions" id="geneMapActions"></div></div><div class="export-group"><button class="export-btn" onclick="saveCanvasAsPNG('geneBrainMap', 'gene_map_${safeName}')">&#128190; Save Brain Map as PNG</button></div>`;
+            else html += `<div class="map-with-actions"><div class="map-main">
                 <img id="geneBrainImg"
                      src="Data/gene-maps/${safeName}_expression_map.png"
                      alt="Gene expression map: ${geneName}"
@@ -4338,7 +4352,7 @@
                 <div id="geneBrainMapFallback" style="display:none;">
                     <canvas id="geneBrainMap" style="width: 100%; max-width: 800px;"></canvas>
                 </div>
-            </div>`;
+            </div><div class="map-actions" id="geneMapActions"></div></div>`;
             if (!isAdded) html += `<div class="export-group"><button class="export-btn" onclick="saveCanvasAsPNG('geneBrainMap', 'gene_map_${safeName}')">&#128190; Save Brain Map as PNG</button><button class="export-btn" onclick="saveImageAsJPG('geneBrainImg', 'gene_map_${safeName}')">&#128247; Save as JPG</button></div>`;
 
             // Data notes: unusual genes and regions resting on few Allen samples
@@ -4373,6 +4387,7 @@
 
         // ========== DTI EXPLORER ==========
         function updateDTIView(targetRegion) {
+            currentMapKey.dti = targetRegion;
             const regionIndex = metadata.dti_regions.indexOf(targetRegion);
             const values = dtiData.map(row => row[targetRegion] || 0);
             const histValues = dtiData.filter(row => row.Row !== targetRegion).map(row => row[targetRegion] || 0);
@@ -4426,7 +4441,7 @@
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('dtiHistogram', 'dti_histogram_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('dtiHistogram', 'dti_histogram_${safeName}')">&#128247; Save as JPG</button></div>`;
             html += `<div id="dtiBarPlot" class="chart-container"></div><p id="dtiMarkHint" class="mark-hint"></p>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('dtiBarPlot', 'dti_barplot_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('dtiBarPlot', 'dti_barplot_${safeName}')">&#128247; Save as JPG</button></div>`;
-            html += `<div style="margin-top: 20px; text-align: center;">
+            html += `<div class="map-with-actions"><div class="map-main">
                 <img id="dtiBrainImg"
                      src="Data/dti-maps/${safeName}_expression_map.png"
                      alt="DTI connectivity map: ${targetRegion}"
@@ -4435,7 +4450,7 @@
                 <div id="dtiBrainMapFallback" style="display:none;">
                     <canvas id="dtiBrainMap" style="width: 100%; max-width: 800px;"></canvas>
                 </div>
-            </div>`;
+            </div><div class="map-actions" id="dtiMapActions"></div></div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="saveCanvasAsPNG('dtiBrainMap', 'dti_map_${safeName}')">&#128190; Save Brain Map as PNG</button><button class="export-btn" onclick="saveImageAsJPG('dtiBrainImg', 'dti_map_${safeName}')">&#128247; Save as JPG</button></div>`;
 
             document.getElementById('dtiContent').innerHTML = html;
@@ -4459,6 +4474,7 @@
 
         // ========== fMRI EXPLORER ==========
         function updateFMRIView(funcName) {
+            currentMapKey.fmri = funcName;
             const funcIndex = metadata.fmri_functions.indexOf(funcName);
             const values = fmriData.map(row => row[funcName] || 0);
             const regions = fmriData.map(row => row.Row);
@@ -4511,7 +4527,7 @@
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('fmriHistogram', 'fmri_histogram_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('fmriHistogram', 'fmri_histogram_${safeName}')">&#128247; Save as JPG</button></div>`;
             html += `<div id="fmriBarPlot" class="chart-container"></div><p id="fmriMarkHint" class="mark-hint"></p>`;
             html += `<div class="export-group"><button class="export-btn" onclick="savePlotlyAsPNG('fmriBarPlot', 'fmri_barplot_${safeName}')">&#128190; Save as PNG</button><button class="export-btn" onclick="savePlotlyAsJPG('fmriBarPlot', 'fmri_barplot_${safeName}')">&#128247; Save as JPG</button></div>`;
-            html += `<div style="margin-top: 20px; text-align: center;">
+            html += `<div class="map-with-actions"><div class="map-main">
                 <img id="fmriBrainImg"
                      src="Data/fmri-maps/${safeName}_expression_map.png"
                      alt="fMRI function map: ${funcName}"
@@ -4520,7 +4536,7 @@
                 <div id="fmriBrainMapFallback" style="display:none;">
                     <canvas id="fmriBrainMap" style="width: 100%; max-width: 800px;"></canvas>
                 </div>
-            </div>`;
+            </div><div class="map-actions" id="fmriMapActions"></div></div>`;
             html += `<div class="export-group"><button class="export-btn" onclick="saveCanvasAsPNG('fmriBrainMap', 'fmri_map_${safeName}')">&#128190; Save Brain Map as PNG</button><button class="export-btn" onclick="saveImageAsJPG('fmriBrainImg', 'fmri_map_${safeName}')">&#128247; Save as JPG</button></div>`;
 
             const ti = FMRI_TERM_INFO[funcName];
@@ -5154,6 +5170,82 @@
             });
         }
 
+        // ========== JUMP TO THE MAP WHERE THE MARKED REGION IS HIGHEST (OR LOWEST) ==========
+        const currentMapKey = { gene: null, dti: null, fmri: null };
+        let dtiCtrlRef = null, fmriCtrlRef = null;
+        const lastJump = { gene: null, dti: null, fmri: null };
+
+        // The gene, DTI seed or fMRI term giving `region` its highest (dir = 1) or lowest (dir = -1) value
+        function extremeForRegion(section, region, dir) {
+            let row = null, keys = [];
+            if (section === 'gene') { row = geneExpressionData.find(r => r.Name === region); keys = metadata.gene_names; }
+            else if (section === 'dti') {
+                if (!metadata.dti_regions.includes(region)) return { missing: true };
+                row = dtiData.find(r => r.Row === region); keys = metadata.dti_regions.filter(k => k !== region);
+            }
+            else { row = fmriData.find(r => r.Row === region); keys = metadata.fmri_functions; }
+            if (!row) return { missing: true };
+            let best = null;
+            for (const k of keys) {
+                const v = Number(row[k]);
+                if (!isFinite(v)) continue;
+                if (!best || (dir > 0 ? v > best.value : v < best.value)) best = { key: k, value: v };
+            }
+            return best ? { ...best, n: keys.length } : { missing: true };
+        }
+
+        function jumpToExtreme(section, dir) {
+            const region = markedRegion[section];
+            if (!region) return;
+            const res = extremeForRegion(section, region, dir);
+            if (!res || res.missing) return;
+            if ((section === 'dti' || section === 'fmri') && res.value <= 0) {
+                lastJump[section] = { region, dir, key: null, value: res.value, n: res.n };
+                renderMapActions(section);
+                return;
+            }
+            lastJump[section] = { region, dir, key: res.key, value: res.value, n: res.n };
+            if (section === 'gene') { if (geneCtrlRef) geneCtrlRef.setValue(res.key); updateGeneView(res.key); }
+            else if (section === 'dti') { if (dtiCtrlRef) dtiCtrlRef.setValue(res.key); updateDTIView(res.key); }
+            else { if (fmriCtrlRef) fmriCtrlRef.setValue(res.key); updateFMRIView(res.key); }
+        }
+
+        function renderMapActions(section) {
+            const box = document.getElementById(section + 'MapActions');
+            if (!box) return;
+            const region = markedRegion[section];
+            const R = region ? escapeHtml(region) : null;
+            const btn = (dir, title, sub, disabled) =>
+                `<button type="button" class="map-action-btn" ${disabled ? 'disabled' : ''} onclick="jumpToExtreme('${section}', ${dir})">${title}<span class="sub">${sub}</span></button>`;
+            let html = '', note = '';
+            const missing = region ? extremeForRegion(section, region, 1).missing : false;
+            if (section === 'gene') {
+                html += btn(1, '&#9650; Gene with highest z', region ? `in ${R}` : 'mark a region first', !region || missing);
+                html += btn(-1, '&#9660; Gene with lowest z', region ? `in ${R}` : 'mark a region first', !region || missing);
+            } else if (section === 'dti') {
+                html += btn(1, '&#9650; Strongest connection', region ? `show the seed region whose map gives ${R} its highest value` : 'mark a region first', !region || missing);
+                if (region && missing) note = `${R} has no DTI data, so there is no connection map to look up.`;
+            } else {
+                html += btn(1, '&#9650; Function with highest value', region ? `in ${R}` : 'mark a region first', !region || missing);
+                if (region && missing) note = `${R} has no fMRI data.`;
+            }
+            const J = lastJump[section];
+            if (region && J && J.region === region) {
+                if (J.key === null) note = section === 'dti'
+                    ? `None of the other DTI regions has a connection with ${R}.`
+                    : `No function has a specific association with ${R}.`;
+                else if (J.key === currentMapKey[section]) {
+                    const what = section === 'gene' ? `${J.dir > 0 ? 'highest' : 'lowest'} z of the ${J.n} genes`
+                        : section === 'dti' ? `strongest of its connections with the ${J.n} other DTI regions`
+                        : `highest of the ${J.n} functions`;
+                    const val = section === 'dti' ? J.value.toFixed(3) : J.value.toFixed(2);
+                    note = `Showing <b>${escapeHtml(J.key)}</b>: ${R} = ${val}, the ${what}.`;
+                }
+            }
+            if (!region) note = 'Click a bar or a region on the map to mark it, then use the button' + (section === 'gene' ? 's' : '') + ' to find its ' + (section === 'gene' ? 'highest- and lowest-expressed genes.' : section === 'dti' ? 'strongest connection.' : 'strongest function.');
+            box.innerHTML = html + (note ? `<div class="map-action-note">${note}</div>` : '');
+        }
+
         // ========== MARK A REGION ON A BAR CHART AND ITS MAP ==========
         // Clicking a bar (or a region on the map) brackets that region in bright red on both;
         // clicking it again clears the mark. The mark is kept when the gene, seed or term changes.
@@ -5535,6 +5627,7 @@
             el.innerHTML = name
                 ? `Marked: <span class="mark-current">${escapeHtml(name)}</span> &mdash; click it again, on the bars or the map, to clear.`
                 : 'Click a bar, or a region on the map, to mark that region in red on both.';
+            renderMapActions(section);
         }
 
         function markRegion(section, name) {
