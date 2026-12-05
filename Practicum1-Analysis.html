@@ -5161,7 +5161,56 @@
         }
 
         // How far small gaps (drawn outline and fold lines) are closed when shaping a region
-        function regionClosing(name) { return name === 'cerebellar cortex' ? 14 : 3; }
+        function regionClosing(name) { return 3; }
+
+        // The cerebellum is drawn as folds whose fill is mostly unlabelled (0) in the labelled map.
+        // Its shape: everything inside the cerebellum's box that is not background (-100) and not
+        // another region, connected to its labelled pixels; then thin line leaks into the brainstem
+        // are trimmed (opening by 3 pixels) and enclosed holes filled.
+        function cerebellumShape(id, pad) {
+            const W = labeledBrainMap.width, H = labeledBrainMap.height;
+            const lab = getRegionIndexMap();
+            const B = CEREBELLUM_BBOX, e = pad + 2;
+            const bx0 = Math.max(0, B.minX - e), bx1 = Math.min(W - 1, B.maxX + e);
+            const by0 = Math.max(0, B.minY - e), by1 = Math.min(H - 1, B.maxY + e);
+            const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, n = bw * bh;
+            const own = new Uint8Array(n), free = new Uint8Array(n);
+            for (let y = 0; y < bh; y++) {
+                const gy = y + by0, row = decodedBrainMap[gy];
+                for (let x = 0; x < bw; x++) {
+                    const gx = x + bx0, i = y * bw + x, v = lab[gy * W + gx];
+                    if (v === id) { own[i] = 1; free[i] = 1; continue; }
+                    const inBox = gx >= B.minX && gx <= B.maxX && gy >= B.minY && gy <= B.maxY;
+                    if (inBox && !v && row && row[gx] !== -100) free[i] = 1;
+                }
+            }
+            // flood fill (4-neighbour) from the labelled cerebellar pixels through free pixels
+            const comp = new Uint8Array(n), stack = [];
+            for (let i = 0; i < n; i++) if (own[i]) { comp[i] = 1; stack.push(i); }
+            while (stack.length) {
+                const i = stack.pop(), x = i % bw, y = (i - x) / bw;
+                const nb = [x > 0 ? i - 1 : -1, x < bw - 1 ? i + 1 : -1, y > 0 ? i - bw : -1, y < bh - 1 ? i + bw : -1];
+                for (const j of nb) if (j >= 0 && free[j] && !comp[j]) { comp[j] = 1; stack.push(j); }
+            }
+            // opening by 3 (erode, then dilate), then add back the labelled pixels
+            const inv = new Uint8Array(n);
+            for (let i = 0; i < n; i++) inv[i] = comp[i] ? 0 : 1;
+            const di = dilateMask(inv, bw, bh, 3);
+            for (let i = 0; i < n; i++) di[i] = di[i] ? 0 : 1;
+            const mask = dilateMask(di, bw, bh, 3);
+            for (let i = 0; i < n; i++) if (own[i]) mask[i] = 1;
+            // fill enclosed holes: whatever the outside cannot reach becomes part of the shape
+            const out = new Uint8Array(n), st = [];
+            for (let x = 0; x < bw; x++) for (const y of [0, bh - 1]) { const i = y * bw + x; if (!mask[i] && !out[i]) { out[i] = 1; st.push(i); } }
+            for (let y = 0; y < bh; y++) for (const x of [0, bw - 1]) { const i = y * bw + x; if (!mask[i] && !out[i]) { out[i] = 1; st.push(i); } }
+            while (st.length) {
+                const i = st.pop(), x = i % bw, y = (i - x) / bw;
+                const nb = [x > 0 ? i - 1 : -1, x < bw - 1 ? i + 1 : -1, y > 0 ? i - bw : -1, y < bh - 1 ? i + bw : -1];
+                for (const j of nb) if (j >= 0 && !mask[j] && !out[j]) { out[j] = 1; st.push(j); }
+            }
+            for (let i = 0; i < n; i++) if (!out[i]) mask[i] = 1;
+            return { bx0, by0, bw, bh, mask };
+        }
 
         // A region's shape as used for the red mark and for hovering and clicking: its labelled
         // pixels with gaps up to ~2c pixels closed, in a box padded by pad pixels
@@ -5170,7 +5219,9 @@
             const lab = getRegionIndexMap();
             const box = regionBoxes[id - 1];
             if (!box || box[1] < 0) return null;
-            const c = regionClosing(regionIndexNames[id - 1]);
+            const name = regionIndexNames[id - 1];
+            if (name === 'cerebellar cortex') return cerebellumShape(id, pad);
+            const c = regionClosing(name);
             const e = pad + c + 1;
             const bx0 = Math.max(0, box[0] - e), bx1 = Math.min(W - 1, box[1] + e);
             const by0 = Math.max(0, box[2] - e), by1 = Math.min(H - 1, box[3] + e);
@@ -5182,25 +5233,59 @@
             for (let i = 0; i < dc.length; i++) dc[i] = dc[i] ? 0 : 1;
             const ec = dilateMask(dc, bw, bh, c);
             for (let i = 0; i < mask.length; i++) mask[i] = ec[i] ? 0 : 1;
+            // never take in background (labelled -100): closing must not bridge notches in the outline
+            for (let y = 0; y < bh; y++) {
+                const row = decodedBrainMap[y + by0];
+                if (!row) continue;
+                for (let x = 0; x < bw; x++) if (row[x + bx0] === -100) mask[y * bw + x] = 0;
+            }
             return { bx0, by0, bw, bh, mask };
         }
 
-        // The mark round a region: a red ring r map pixels wide just outside its shape (code 1),
-        // edged on both sides by a dark line h pixels wide (code 2) so it shows on red and on white
-        function regionRing(name, r, h) {
+        // The mark on a region: a red band t map pixels wide running round the inside of the region's
+        // outlined shape (its pixels plus the drawn outline line round them), so the band's outer
+        // edge is the outer edge of the drawn outline (code 1); a dark line h pixels wide inside it
+        // keeps it visible on red fills (code 2)
+        function regionRing(name, t, h) {
             if (!labeledBrainMap) return null;
             getRegionIndexMap();
             const id = regionIndexNames.indexOf(name) + 1;
             if (!id) return null;
-            const S = regionClosedShape(id, r + h);
+            const LINE = 3;                                    // outline lines are 1-3 map pixels wide
+            const S = regionClosedShape(id, LINE + 2);
             if (!S) return null;
             const { bx0, by0, bw, bh, mask } = S;
-            const d1 = dilateMask(mask, bw, bh, r);
-            const red = new Uint8Array(bw * bh);
-            for (let i = 0; i < red.length; i++) red[i] = d1[i] && !mask[i] ? 1 : 0;
-            const d2 = dilateMask(red, bw, bh, h);
-            const ring = new Uint8Array(bw * bh);
-            for (let i = 0; i < ring.length; i++) ring[i] = red[i] ? 1 : (d2[i] ? 2 : 0);
+            const W = labeledBrainMap.width;
+            // add the drawn outline pixels (labelled 0) that touch the region
+            const near = dilateMask(mask, bw, bh, LINE);
+            const shape = new Uint8Array(bw * bh);
+            for (let y = 0; y < bh; y++) {
+                const row = decodedBrainMap[y + by0];
+                for (let x = 0; x < bw; x++) {
+                    const i = y * bw + x;
+                    shape[i] = mask[i] || (near[i] && row && row[x + bx0] === 0) ? 1 : 0;
+                }
+            }
+            // distance from the shape's edge, inward (3-4 chamfer: close to round, in thirds of a pixel)
+            const n = bw * bh, D = new Uint16Array(n), BIG = 60000;
+            for (let i = 0; i < n; i++) D[i] = shape[i] ? BIG : 0;
+            for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+                const i = y * bw + x; if (!D[i]) continue;
+                let d = D[i];
+                if (x > 0) d = Math.min(d, D[i - 1] + 3);
+                if (y > 0) { d = Math.min(d, D[i - bw] + 3); if (x > 0) d = Math.min(d, D[i - bw - 1] + 4); if (x < bw - 1) d = Math.min(d, D[i - bw + 1] + 4); }
+                if (x === 0 || y === 0 || x === bw - 1 || y === bh - 1) d = Math.min(d, 3);
+                D[i] = d;
+            }
+            for (let y = bh - 1; y >= 0; y--) for (let x = bw - 1; x >= 0; x--) {
+                const i = y * bw + x; if (!D[i]) continue;
+                let d = D[i];
+                if (x < bw - 1) d = Math.min(d, D[i + 1] + 3);
+                if (y < bh - 1) { d = Math.min(d, D[i + bw] + 3); if (x < bw - 1) d = Math.min(d, D[i + bw + 1] + 4); if (x > 0) d = Math.min(d, D[i + bw - 1] + 4); }
+                D[i] = d;
+            }
+            const ring = new Uint8Array(n);
+            for (let i = 0; i < n; i++) { const d = D[i]; ring[i] = !d ? 0 : d <= 3 * t ? 1 : d <= 3 * (t + h) ? 2 : 0; }
             return { bx0, by0, bw, bh, ring };
         }
 
@@ -5295,9 +5380,10 @@
             // ring about 3.5 screen pixels wide at the size the map is shown
             const shownW = el.clientWidth || Math.min(800, P.W);
             const screenPerMapPx = (shownW / P.W) * P.scale;
-            const r = Math.max(2, Math.round(3 / screenPerMapPx));
-            const h = Math.max(1, Math.round(1 / screenPerMapPx));
-            const R = regionRing(name, r, h);
+            // band about 2.5 screen pixels wide, dark inner line about 0.8 px
+            const t = Math.max(2, Math.round(2.5 / screenPerMapPx));
+            const h = Math.max(1, Math.round(0.8 / screenPerMapPx));
+            const R = regionRing(name, t, h);
             if (!R) return;
             const X0 = Math.max(0, Math.floor(P.offX + P.scale * R.bx0)), X1 = Math.min(P.W - 1, Math.ceil(P.offX + P.scale * (R.bx0 + R.bw)));
             const Y0 = Math.max(0, Math.floor(P.offY + P.scale * R.by0)), Y1 = Math.min(P.H - 1, Math.ceil(P.offY + P.scale * (R.by0 + R.bh)));
@@ -5320,23 +5406,36 @@
             ctx.putImageData(img, X0, Y0);
         }
 
-        // Bracket one category of a bar chart in red: a red outline on the bar, a red box round its
-        // slot and a red, bold tick label. axis is 'x' for vertical bars, 'y' for horizontal bars.
+        // Mark one bar of a bar chart in red: a red rectangle traced on the bar's own edges (kept
+        // inside the bar, so it sits exactly on it; a zero-height bar gets a short red line at 0)
+        // and a red, bold tick label. axis is 'x' for vertical bars, 'y' for horizontal bars.
+        const BAR_MARK_W = 3;   // line width in screen pixels
+        function barMarkShape(gd, i, axis) {
+            const cd = gd.calcdata && gd.calcdata[0] && gd.calcdata[0][i];
+            const fl = gd._fullLayout;
+            if (!cd || !fl) return null;
+            const pa = axis === 'x' ? fl.xaxis : fl.yaxis, sa = axis === 'x' ? fl.yaxis : fl.xaxis;
+            let p0 = cd.p0 !== undefined ? cd.p0 : cd.p - 0.4, p1 = cd.p1 !== undefined ? cd.p1 : cd.p + 0.4;
+            let s0 = cd.s0 !== undefined ? cd.s0 : 0, s1 = cd.s1 !== undefined ? cd.s1 : cd.s;
+            if (p0 > p1) [p0, p1] = [p1, p0];
+            if (s0 > s1) [s0, s1] = [s1, s0];
+            // move each edge in by half the line width so the line's outer edge is the bar's edge
+            const half = BAR_MARK_W / 2;
+            const dp = half / Math.abs(pa._m || 1), ds = half / Math.abs(sa._m || 1);
+            if (p1 - p0 > 2 * dp) { p0 += dp; p1 -= dp; }
+            if (s1 - s0 > 2 * ds) { s0 += ds; s1 -= ds; }
+            const sh = { type: 'rect', name: 'regionMark', layer: 'above', line: { color: MARK_RED, width: BAR_MARK_W }, fillcolor: 'rgba(0,0,0,0)' };
+            if (axis === 'x') Object.assign(sh, { xref: 'x', yref: 'y', x0: p0, x1: p1, y0: s0, y1: s1 });
+            else Object.assign(sh, { yref: 'y', xref: 'x', y0: p0, y1: p1, x0: s0, x1: s1 });
+            return sh;
+        }
         function applyBarMark(divId, label, axis) {
             const gd = document.getElementById(divId);
             if (!gd || !gd.data || !gd.data[0]) return;
             const cats = gd.data[0][axis] || [];
             const i = label ? cats.indexOf(label) : -1;
-            const lineColor = cats.map((c, j) => j === i ? MARK_RED : 'rgba(0,0,0,0)');
-            const lineWidth = cats.map((c, j) => j === i ? 3 : 0);
             const shapes = ((gd.layout && gd.layout.shapes) || []).filter(sh => sh.name !== 'regionMark');
-            if (i >= 0) {
-                const box = { type: 'rect', name: 'regionMark', layer: 'below', line: { color: MARK_RED, width: 2.5 }, fillcolor: 'rgba(255,26,26,0.10)' };
-                if (axis === 'x') Object.assign(box, { xref: 'x', yref: 'paper', x0: i - 0.5, x1: i + 0.5, y0: 0, y1: 1 });
-                else Object.assign(box, { yref: 'y', xref: 'paper', y0: i - 0.5, y1: i + 0.5, x0: 0, x1: 1 });
-                shapes.push(box);
-            }
-            const relayout = { shapes, showlegend: false };
+            const relayout = { showlegend: false };
             // Colour the tick label too, but only where every label is already shown (forcing all
             // 150 gene labels onto the tall chart would make them overlap)
             const fa = gd._fullLayout && gd._fullLayout[axis + 'axis'];
@@ -5345,7 +5444,27 @@
                 relayout[axis + 'axis.tickvals'] = cats;
                 relayout[axis + 'axis.ticktext'] = cats.map((c, j) => j === i ? `<span style="color:${MARK_RED}"><b>${escapeHtml(c)}</b></span>` : escapeHtml(c));
             }
-            Plotly.update(gd, { 'marker.line.color': [lineColor], 'marker.line.width': [lineWidth] }, relayout);
+            relayout.shapes = shapes;
+            // first apply the labels (they can change the plot area), then trace the bar at its final place
+            Plotly.relayout(gd, relayout).then(() => {
+                if (i < 0) return;
+                const sh = barMarkShape(gd, i, axis);
+                if (sh) Plotly.relayout(gd, { shapes: shapes.concat([sh]) });
+            });
+            if (!gd._markResizeHooked && gd.on) {
+                gd._markResizeHooked = true;
+                // the inset depends on the pixel scale, so redo it when the chart is resized or zoomed
+                gd.on('plotly_relayout', ev => {
+                    if (!ev || ev.shapes !== undefined) return;
+                    const cur = gd._markLabel;
+                    if (!cur) return;
+                    const j = (gd.data[0][axis] || []).indexOf(cur);
+                    const sh = j >= 0 ? barMarkShape(gd, j, axis) : null;
+                    const base = ((gd.layout && gd.layout.shapes) || []).filter(x => x.name !== 'regionMark');
+                    Plotly.relayout(gd, { shapes: sh ? base.concat([sh]) : base });
+                });
+            }
+            gd._markLabel = i >= 0 ? label : null;
         }
 
         function updateMarkHint(section) {
