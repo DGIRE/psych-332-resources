@@ -55,6 +55,21 @@ samples, so their fMRI values are identical in every column.
   site is in minimal maintenance. New custom meta-analyses are done in Neurosynth Compose
   (https://compose.neurosynth.org; Kent et al., 2026, *Imaging Neuroscience* 4, https://doi.org/10.1162/IMAG.a.1114).
 
+## Term groups on the Data Analysis page
+
+The PCA, UMAP and clustergram keys colour the 50 terms by eight groups taken from the data, not assigned by hand: the clustergram's own clustering of the terms (fMRI Functions, default settings: each term z-scored across the 62 regions, Euclidean distance, average linkage), cut into eight groups. Each group is named for what its terms share, with the regions that score highest for it in brackets:
+
+- **Hearing & language (temporal):** theory mind, semantic, language, sentence, touch, speech, music, hearing, sound
+- **Vision & objects (occipital):** vision, motion, reading, face, object
+- **Action & attention (fronto-parietal):** movement, tapping, arithmetic, eye movements, attention, spatial, action, working memory, imagery, planning
+- **Body state (brainstem):** pain, heart rate, sleep
+- **Emotion (amygdala):** conditioning, pleasant, arousal, aversive, disgust, anxiety, emotion regulation, emotions, sad
+- **Reward & choice (accumbens):** food, learning, loss, reward, addiction, decision making
+- **Memory & navigation (hippocampus):** navigation, memory, encoding, episodic memory
+- **Self & social (default mode):** social, autobiographical, default mode, self referential
+
+The groups are fixed in the page (`FMRI_DOMAINS`), so they do not change when a student picks another distance or linkage in the clustergram; comparing the colours with the new tree shows how the clustering changed. If this file changes, recompute them (5 December 2026).
+
 ## How to cite
 
 Yarkoni, T., Poldrack, R. A., Nichols, T. E., Van Essen, D. C., & Wager, T. D. (2011). Large-scale automated

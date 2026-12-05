@@ -2580,7 +2580,7 @@
                 height: squareHeight('geneExpressionHeatmap', margin),
                 margin: margin,
                 xaxis: { side: 'bottom', tickangle: 45, ...sq.x },
-                yaxis: { tickfont: { color: yticklabelColors }, ...sq.y }
+                yaxis: { ...coloredTicks(yticklabels, yticklabelColors), ...sq.y }
             };
 
             Plotly.newPlot('geneExpressionHeatmap', [trace], layout, PLOTLY_CONFIG);
@@ -2611,6 +2611,11 @@
                         // width and height together in one step: resizing the width first and the height
                         // afterwards leaves an in-between shape the clustergram's linked axes cannot draw
                         Plotly.relayout(el, { width: el.clientWidth, height: squareHeight(id, el._squareMargin) });
+                        if (id === 'clustergramPlot' && el._cgKeyW) {
+                            const kx = 1 - (el._cgKeyW - 10) / el.clientWidth;
+                            Plotly.relayout(el, { 'legend.x': kx, 'legend2.x': kx });
+                            Plotly.restyle(el, { 'colorbar.x': 1 - (el._cgKeyW + 50) / el.clientWidth }, [0]);
+                        }
                     }
                 }
             }, 200);
@@ -2657,7 +2662,7 @@
                 height: squareHeight('dtiHeatmap', margin),
                 margin: margin,
                 xaxis: { side: 'bottom', tickangle: 45, ...sq.x },
-                yaxis: { tickfont: { color: yticklabelColors }, ...sq.y }
+                yaxis: { ...coloredTicks(sortedRegions, yticklabelColors), ...sq.y }
             };
 
             Plotly.newPlot('dtiHeatmap', [trace], layout, PLOTLY_CONFIG);
@@ -2742,23 +2747,52 @@
             ['Calcium channels', g => /^CACN/.test(g)],
             ['Potassium channels', g => /^KCN/.test(g)],
             ['Sodium & HCN channels', g => /^(SCN\d|HCN\d)/.test(g)],
-            ['Neuropeptides & hormones', g => /^(OPR[MDKL]|CNR\d|NPY|OXT|AVP|CRH|POMC|SST|VIP|PENK|PDYN|TAC\d|CCK|NR3C|GAL$|HCRT)/.test(g) || g === 'FKBP5'],
+            ['Peptides & hormones', g => /^(OPR[MDKL]|CNR\d|NPY|OXT|AVP|CRH|POMC|SST|VIP|PENK|PDYN|TAC\d|CCK|NR3C|GAL$|HCRT)/.test(g) || g === 'FKBP5'],
         ];
         const OTHER_GENE_GROUP = 'Other genes';
-        // fMRI terms by functional domain (Neurosynth term names as in the data)
+        // fMRI term groups, taken from the data: the clustergram's own clustering of the 50 terms
+        // (fMRI Functions, default settings: each term z-scored across the 62 regions, Euclidean
+        // distance, average linkage), cut into 8 groups. Groups are listed in dendrogram order and
+        // named for what their terms share, with the regions that drive them in brackets.
+        // If fmri_functions.csv changes, recompute these groups.
         const FMRI_DOMAINS = [
-            ['Emotion & motivation', ['addiction', 'arousal', 'aversive', 'emotions', 'pleasant', 'reward', 'anxiety', 'loss', 'sad', 'disgust', 'emotionRegulation', 'conditioning', 'food']],
-            ['Memory & learning', ['memory', 'learning', 'encoding', 'episodicMemory', 'autobiographical']],
-            ['Attention & executive', ['attention', 'decisionMaking', 'planning', 'workingMemory', 'arithmetic']],
-            ['Language', ['language', 'reading', 'semantic', 'speech', 'sentence']],
-            ['Social & self', ['face', 'social', 'theoryMind', 'selfReferential', 'defaultMode']],
-            ['Perception', ['hearing', 'sound', 'music', 'vision', 'touch', 'object', 'motion', 'imagery']],
-            ['Movement & space', ['movement', 'tapping', 'action', 'eyeMovements', 'navigation', 'spatial']],
-            ['Body state', ['pain', 'heartRate', 'sleep']],
+            ['Hearing & language (temporal)', ['theoryMind', 'semantic', 'language', 'sentence', 'touch', 'speech', 'music', 'hearing', 'sound']],
+            ['Vision & objects (occipital)', ['vision', 'motion', 'reading', 'face', 'object']],
+            ['Action & attention (fronto-parietal)', ['movement', 'tapping', 'arithmetic', 'eyeMovements', 'attention', 'spatial', 'action', 'workingMemory', 'imagery', 'planning']],
+            ['Body state (brainstem)', ['pain', 'heartRate', 'sleep']],
+            ['Emotion (amygdala)', ['conditioning', 'pleasant', 'arousal', 'aversive', 'disgust', 'anxiety', 'emotionRegulation', 'emotions', 'sad']],
+            ['Reward & choice (accumbens)', ['food', 'learning', 'loss', 'reward', 'addiction', 'decisionMaking']],
+            ['Memory & navigation (hippocampus)', ['navigation', 'memory', 'encoding', 'episodicMemory']],
+            ['Self & social (default mode)', ['social', 'autobiographical', 'defaultMode', 'selfReferential']],
         ];
         const OTHER_TERM_GROUP = 'Other terms';
 
         function capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+        function lowerFirst(s) { return /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }   // keeps 'fMRI'
+
+        // A group colour made light enough to read as text on the page's dark background
+        // (the anatomical scale runs down to near-black for the brainstem).
+        function readableOnDark(color) {
+            let r, g, b;
+            const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(color);
+            if (m) { r = +m[1]; g = +m[2]; b = +m[3]; }
+            else { const h = color.replace('#', ''); r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16); }
+            const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+            const target = 0.5;
+            if (lum < target) {
+                const a = (target - lum) / (1 - lum);
+                r = Math.round(r + (255 - r) * a); g = Math.round(g + (255 - g) * a); b = Math.round(b + (255 - b) * a);
+            }
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+        // Tick labels coloured one by one (Plotly ignores a list of colours in tickfont.color)
+        function coloredTicks(labels, colors) {
+            return {
+                tickmode: 'array',
+                tickvals: labels,
+                ticktext: labels.map((l, i) => `<span style="color:${readableOnDark(colors[i])}">${escapeHtml(l)}</span>`)
+            };
+        }
 
         // For each label, its group; and the groups in key order with colour and marker.
         function pointGroups(labels, isRegions, dataType) {
@@ -2786,7 +2820,7 @@
             const groups = table.map((e, i) => ({ key: e.name, name: e.name, color: GROUP_PALETTE[i], symbol: GROUP_SYMBOLS[i] }))
                 .filter(g => found.has(g.key));
             if (found.has(otherName)) groups.push({ key: otherName, name: otherName, ...OTHER_GROUP_STYLE });
-            return { title: dataType === 'gene' ? 'Gene family' : 'fMRI domain', groupOf, groups };
+            return { title: dataType === 'gene' ? 'Gene family' : 'fMRI term group', groupOf, groups };
         }
 
         function colorDimRedPoints(labels, isRegions, dataType) {
@@ -2838,7 +2872,7 @@
             const descEl = document.getElementById('pcaDescription');
             descEl.textContent = isRegions
                 ? `PCA of brain areas in ${modalityLabel.toLowerCase()} space. Points colored by brain structure (key at right; click an entry to hide or show it). PC1 explains ${pc1Var}% of variance, PC2 explains ${pc2Var}%.${anchorNote(dataType)}`
-                : `PCA of ${pointsLabel.toLowerCase()} with brain areas as dimensions (${modalityLabel.toLowerCase()} data). Points colored by ${pg.title.toLowerCase()} (key at right; click an entry to hide or show it). PC1: ${pc1Var}%, PC2: ${pc2Var}%.${anchorNote(dataType)}`;
+                : `PCA of ${pointsLabel.toLowerCase()} with brain areas as dimensions (${modalityLabel.toLowerCase()} data). Points colored by ${lowerFirst(pg.title)} (key at right; click an entry to hide or show it). PC1: ${pc1Var}%, PC2: ${pc2Var}%.${anchorNote(dataType)}`;
 
             const trace = {
                 x: pca.map(p => p[0]),
@@ -3404,7 +3438,7 @@
 
                     Plotly.newPlot('umapPlot', groupedScatterTraces(trace.x, trace.y, pointLabels, pg, trace), layout, PLOTLY_CONFIG);
 
-                    const ptDesc = isRegions ? 'Points colored by brain structure (key at right).' : `Each point is a ${getFeatureLabel(dataType).toLowerCase().replace(/s$/, '')}, colored by ${pg.title.toLowerCase()} (key at right).`;
+                    const ptDesc = isRegions ? 'Points colored by brain structure (key at right).' : `Each point is a ${getFeatureLabel(dataType).toLowerCase().replace(/s$/, '')}, colored by ${lowerFirst(pg.title)} (key at right).`;
                     const kUsed = Math.min(nNeighbors, fullEmbedding.length - 1);
                     statusEl.innerHTML = `UMAP complete &mdash; n_neighbors=${nNeighbors}${kUsed < nNeighbors ? ` (capped at ${kUsed}: only ${fullEmbedding.length} points)` : ''}, min_dist=${minDist}, ${nEpochs} epochs, spread=${spread}, seed=${seed}. ${ptDesc}${anchorNote(dataType)}`;
                 } catch (e) {
@@ -3736,14 +3770,15 @@
         }
 
         // Remove existing red path traces from the plot (base traces: 0-4, path traces: 5+)
-        const CG_BASE_TRACES = 5;
+        const CG_BASE_TRACES = 5;    // heatmap, two dendrograms and their leaf markers
+        let cgBaseTraces = CG_BASE_TRACES;   // plus the group key's traces
         function removePathTraces() {
             const plotDiv = document.getElementById('clustergramPlot');
             if (!plotDiv || !plotDiv.data) return;
             const nTraces = plotDiv.data.length;
-            if (nTraces > CG_BASE_TRACES) {
+            if (nTraces > cgBaseTraces) {
                 const toRemove = [];
-                for (let i = CG_BASE_TRACES; i < nTraces; i++) toRemove.push(i);
+                for (let i = cgBaseTraces; i < nTraces; i++) toRemove.push(i);
                 Plotly.deleteTraces('clustergramPlot', toRemove);
             }
         }
@@ -4074,12 +4109,13 @@
             const nRows = orderedRows.length;
             const nCols = orderedCols.length;
 
-            // Color rows by brain structure
-            const rowColors = orderedRows.map(name => {
-                const meta = metadata.region_metadata.find(r => r.Name === name);
-                const structName = meta ? meta.top_level_structure_name : 'brain';
-                return nipySpectralColor(brainScale(structName));
-            });
+            // Groups for the leaves: rows are brain areas (structure); columns are genes (family),
+            // fMRI terms (data-driven term groups) or, for DTI, brain areas again
+            const rowGroups = colorDimRedPoints(orderedRows, true, dataType);
+            const colGroups = colorDimRedPoints(orderedCols, false, dataType);
+            const rowColors = rowGroups.colors;
+            const colColors = colGroups.colors;
+            const sameKey = isDTI;   // rows and columns are both brain areas
 
             // BWR colorscale
             const colorscale = [
@@ -4142,15 +4178,18 @@
             };
 
             // Invisible marker points at row dendrogram nodes for click targets
+            // Leaf ends of the row dendrogram: one coloured marker per brain area, in its group's colour
             const rowNodePts = buildDendroNodePoints(rowResult.root, rowResult.order, 'row');
             const rowDendroMarkers = {
                 x: rowNodePts.xs, y: rowNodePts.ys,
                 text: rowNodePts.labels,
+                customdata: rowGroups.pg.groupOf.map(k => rowGroups.pg.groups.find(g => g.key === k).name),
                 type: 'scatter', mode: 'markers',
-                marker: { size: 12, color: 'rgba(0,0,0,0)', line: { width: 0 } },
+                marker: { size: Math.max(4, Math.min(8, 560 / nRows)), color: rowColors, symbol: rowGroups.symbols, line: { color: '#e8eef5', width: 0.8 } },
+                cliponaxis: false,
                 xaxis: 'x2', yaxis: 'y',
                 hoverinfo: 'text',
-                hovertemplate: '<b>%{text}</b><extra>click to select</extra>',
+                hovertemplate: '<b>%{text}</b><br>%{customdata}<extra>click to select</extra>',
                 showlegend: false
             };
 
@@ -4168,28 +4207,49 @@
             };
 
             // Invisible marker points at col dendrogram nodes for click targets
+            // Leaf ends of the column dendrogram, coloured by the column items' groups
             const colNodePts = buildDendroNodePoints(colResult.root, colResult.order, 'col');
             const colDendroMarkers = {
                 x: colNodePts.xs, y: colNodePts.ys,
                 text: colNodePts.labels,
+                customdata: colGroups.pg.groupOf.map(k => colGroups.pg.groups.find(g => g.key === k).name),
                 type: 'scatter', mode: 'markers',
-                marker: { size: 12, color: 'rgba(0,0,0,0)', line: { width: 0 } },
+                marker: { size: Math.max(4, Math.min(8, 560 / nCols)), color: colColors, symbol: colGroups.symbols, line: { color: '#e8eef5', width: 0.5 } },
+                cliponaxis: false,
                 xaxis: 'x', yaxis: 'y3',
                 hoverinfo: 'text',
-                hovertemplate: '<b>%{text}</b><extra>click to select</extra>',
+                hovertemplate: '<b>%{text}</b><br>%{customdata}<extra>click to select</extra>',
                 showlegend: false
             };
+
+            // Key: one entry per group, drawn by marker-only traces that hold no data
+            const keyTrace = (g, legend) => ({
+                x: [null], y: [null], type: 'scatter', mode: 'markers', name: g.name, legend,
+                marker: { size: 9, color: g.color, symbol: g.symbol, line: { color: g.symbol.endsWith('-open') ? g.color : '#e8eef5', width: g.symbol.endsWith('-open') ? 2 : 0.8 } },
+                xaxis: 'x', yaxis: 'y', hoverinfo: 'skip', showlegend: true
+            });
+            const keyTraces = [
+                ...rowGroups.pg.groups.map(g => keyTrace(g, 'legend')),
+                ...(sameKey ? [] : colGroups.pg.groups.map(g => keyTrace(g, 'legend2')))
+            ];
 
             // Sizing: the heatmap occupies the same fraction (1 - dr) of the plot width and height,
             // so a figure as tall as the plot area is wide gives a square heatmap
             const longestLabel = Math.max(...orderedRows.map(r => r.length));
-            const marginR = Math.max(200, 7.5 * longestLabel + 80);
+            const CG_KEY_W = 290;   // room for the group key at the right
+            const marginR = Math.max(200, 7.5 * longestLabel + 80) + CG_KEY_W;
             const marginB = Math.max(100, nCols * 5);
             const cgMargin = { l: 10, r: marginR, t: 10, b: Math.min(marginB, 200) };
 
             const plotDiv = document.getElementById('clustergramPlot');
             plotDiv.style.width = '';
             const totalH = squareHeight('clustergramPlot', cgMargin);
+            const figW = plotDiv.clientWidth || 1200;
+            // colour bar just left of the key; both measured from the figure's right edge
+            heatTrace.colorbar.xref = 'container';
+            heatTrace.colorbar.x = 1 - (CG_KEY_W + 50) / figW;
+            heatTrace.colorbar.xanchor = 'left';
+            plotDiv._cgKeyW = CG_KEY_W;
             // Keep the heatmap square, flush against the row dendrogram (left) and column dendrogram (top)
             const cgSq = squareAxes(nCols, nRows, 'left', 'top');
 
@@ -4202,7 +4262,7 @@
                 xaxis: {
                     domain: [dr, 1],
                     tickvals: Array.from({ length: nCols }, (_, i) => i),
-                    ticktext: orderedCols,
+                    ticktext: orderedCols.map((c, i) => `<span style="color:${readableOnDark(colColors[i])}">${escapeHtml(c)}</span>`),
                     side: 'bottom',
                     tickangle: 90,
                     tickfont: { size: Math.max(7, Math.min(10, 500 / nCols)), color: '#b0c4de' },
@@ -4215,11 +4275,10 @@
                 yaxis: {
                     domain: [0, 1 - dr],
                     tickvals: Array.from({ length: nRows }, (_, i) => i),
-                    ticktext: orderedRows,
+                    ticktext: orderedRows.map((r, i) => `<span style="color:${readableOnDark(rowColors[i])}">${escapeHtml(r)}</span>`),
                     side: 'right',
                     tickfont: {
-                        size: Math.max(7, Math.min(11, 700 / nRows)),
-                        color: rowColors
+                        size: Math.max(7, Math.min(11, 700 / nRows))
                     },
                     range: [nRows - 0.5, -0.5],   // reversed, fixed to the matrix edges
                     showgrid: false,
@@ -4243,11 +4302,29 @@
                     zeroline: false,
                     autorange: true,
                     anchor: 'x'
+                },
+                // Group keys at the right edge: rows (brain structure) at the top, columns at the bottom
+                showlegend: true,
+                legend: {
+                    xref: 'container', x: 1 - (CG_KEY_W - 10) / figW, xanchor: 'left',
+                    yref: 'container', y: 1 - 48 / totalH, yanchor: 'top',   // below the plot's toolbar
+                    title: { text: sameKey ? 'Brain structure' : 'Rows: brain structure', font: { color: '#b0c4de', size: 11 } },
+                    font: { color: '#e8eef5', size: 10 }, itemclick: false, itemdoubleclick: false,
+                    bgcolor: 'rgba(0,0,0,0)', tracegroupgap: 0
+                },
+                legend2: {
+                    // directly under the row key (about 19 px per entry plus its title)
+                    xref: 'container', x: 1 - (CG_KEY_W - 10) / figW, xanchor: 'left',
+                    yref: 'container', y: 1 - (48 + 19 * rowGroups.pg.groups.length + 45) / totalH, yanchor: 'top',
+                    title: { text: `Columns: ${lowerFirst(colGroups.pg.title)}`, font: { color: '#b0c4de', size: 11 } },
+                    font: { color: '#e8eef5', size: 10 }, itemclick: false, itemdoubleclick: false,
+                    bgcolor: 'rgba(0,0,0,0)', tracegroupgap: 0
                 }
             };
 
             // Traces: 0=heatmap, 1=rowDendroLines, 2=rowDendroMarkers, 3=colDendroLines, 4=colDendroMarkers
-            Plotly.newPlot('clustergramPlot', [heatTrace, rowDendroTrace, rowDendroMarkers, colDendroTrace, colDendroMarkers], layout, PLOTLY_CONFIG);
+            Plotly.newPlot('clustergramPlot', [heatTrace, rowDendroTrace, rowDendroMarkers, colDendroTrace, colDendroMarkers, ...keyTraces], layout, PLOTLY_CONFIG);
+            cgBaseTraces = CG_BASE_TRACES + keyTraces.length;   // red path traces are added after the key
             plotDiv._squareMargin = cgMargin;
 
             // Setup autocomplete for distance inputs
