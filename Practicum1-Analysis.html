@@ -1361,6 +1361,28 @@
                         </div>
                         <button id="calcDendroBtn" onclick="recalcClustergram()" style="padding: 9px 18px; border-radius: 6px; border: 2px solid #0779be; background: rgba(7,121,190,0.25); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.2s; white-space: nowrap;">Calculate Dendrogram</button>
                     </div>
+                    <div id="cgDtiOptions" style="display:none; margin: 0 0 12px;">
+                        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
+                            <div>
+                                <label for="cgDtiSelf" style="display: block; font-size: 12px; color: #8aacc8; margin-bottom: 4px;">Self connection (diagonal)</label>
+                                <select id="cgDtiSelf" onchange="recalcClustergram()" style="padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.08); color: #e8eef5; font-size: 13px; font-family: inherit;">
+                                    <option value="top">Drawn on top; clusters ignore it (recommended)</option>
+                                    <option value="mean">Region&rsquo;s mean connection</option>
+                                    <option value="lowrank">Estimated from the matrix (low-rank)</option>
+                                    <option value="rowmax">Region&rsquo;s strongest connection</option>
+                                    <option value="matrixmax">Strongest connection in the matrix</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="cgDtiScale" style="display: block; font-size: 12px; color: #8aacc8; margin-bottom: 4px;">Colour by</label>
+                                <select id="cgDtiScale" onchange="recalcClustergram()" style="padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.08); color: #e8eef5; font-size: 13px; font-family: inherit;">
+                                    <option value="z">Z-score within each column</option>
+                                    <option value="raw">Connection strength (symmetric)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <p id="cgDtiNote" style="margin: 8px 0 0; font-size: 12px; color: #8aacc8; line-height: 1.5;"></p>
+                    </div>
                     <div id="cgWardNote" style="display:none; margin: 0 0 12px; padding: 10px 14px; border-radius: 8px; background: rgba(230,160,40,0.12); border: 1px solid rgba(230,160,40,0.5); color: #f0c77a; font-size: 13px;">&#9888; Ward&rsquo;s linkage is defined for <strong>Euclidean</strong> distance only. With Manhattan, correlation or cosine distance the tree is still drawn, but its merge heights no longer mean &ldquo;increase in within-cluster variance&rdquo;. Use Euclidean distance with Ward, or choose average or complete linkage.</div>
                     <div id="cgAnchorNote" style="display:none; margin: 0 0 12px; font-size: 13px; color: #8aacc8;"></div>
                     <div style="font-size: 12px; color: #7a9ab8; line-height: 1.6;">
@@ -1709,6 +1731,47 @@
                 const mean = others.reduce((a, b) => a + b, 0) / (others.length || 1);
                 return colLabels.map(c => c === row.Row ? mean : (row[c] || 0));
             });
+        }
+
+        // The DTI matrix with the self connection (diagonal) filled in one of several ways, for the
+        // clustergram. The connectome has no measured self value, so each choice is an assumption:
+        //   mean      - the region's mean connection (neutral: clusters match a clustering that
+        //               ignores the diagonal entirely)
+        //   lowrank   - what a rank-3 approximation of the matrix predicts (also neutral)
+        //   rowmax    - the region's strongest connection
+        //   matrixmax - the strongest connection anywhere in the matrix
+        // 'top' clusters with 'mean' and only draws the diagonal at the top of the colour scale.
+        let _dtiLowRankSelf = null;
+        function dtiLowRankSelf(colLabels) {
+            if (_dtiLowRankSelf) return _dtiLowRankSelf;
+            const n = colLabels.length;
+            let M = dtiMatrixNoSelf(colLabels);
+            let v = M.map((r, i) => r[i]);
+            for (let it = 0; it < 100; it++) {
+                const flat = new Float64Array(n * n);
+                for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) flat[i * n + j] = i === j ? v[i] : M[i][j];
+                const eig = symmetricEigen(flat, n);
+                const top = eig.values.map((val, k) => k).sort((a, b) => Math.abs(eig.values[b]) - Math.abs(eig.values[a])).slice(0, 3);
+                const vNew = v.map((_, i) => top.reduce((s, k) => s + eig.values[k] * eig.vectors[k][i] * eig.vectors[k][i], 0));
+                const change = Math.max(...vNew.map((x, i) => Math.abs(x - v[i])));
+                v = vNew;
+                if (change < 1e-4) break;
+            }
+            _dtiLowRankSelf = v;
+            return v;
+        }
+        function dtiMatrixWithSelf(colLabels, mode) {
+            const M = dtiMatrixNoSelf(colLabels);
+            if (mode === 'mean' || mode === 'top') return M;
+            let self;
+            if (mode === 'lowrank') self = dtiLowRankSelf(colLabels);
+            else if (mode === 'rowmax') self = M.map((r, i) => Math.max(...r.filter((_, j) => j !== i)));
+            else {
+                let mx = -Infinity;
+                M.forEach((r, i) => r.forEach((x, j) => { if (i !== j && x > mx) mx = x; }));
+                self = M.map(() => mx);
+            }
+            return M.map((r, i) => r.map((x, j) => i === j ? self[i] : x));
         }
 
         // Neurosynth study counts per term (Data/fmri_term_info.json)
@@ -2662,16 +2725,101 @@
         }
 
         // Color points: brain areas use structure colors; features get a uniform accent color
-        function colorDimRedPoints(labels, isRegions) {
-            if (isRegions) {
-                return labels.map(name => {
+        // ========== POINT GROUPS FOR THE PCA / UMAP KEY ==========
+        // Brain areas (and DTI regions shown as points) are grouped by structure and keep the
+        // anatomical colour scale used everywhere else on the page. Genes are grouped by
+        // neurotransmitter system or channel type, fMRI terms by functional domain; each group has
+        // its own colour AND marker shape, so groups stay distinct for colour-blind readers.
+        const GROUP_PALETTE = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
+        const GROUP_SYMBOLS = ['circle', 'square', 'diamond', 'triangle-up', 'triangle-down', 'cross', 'star', 'hexagon'];
+        const OTHER_GROUP_STYLE = { color: '#9aa5b1', symbol: 'circle-open' };
+        // Genes: first matching family wins; a gene added from the full Allen set is placed by the same rules.
+        const GENE_FAMILIES = [
+            ['Dopamine & noradrenaline', g => /^(DRD|ADRA|ADRB)\d/.test(g) || ['TH', 'DDC', 'DBH', 'COMT', 'MAOA', 'MAOB', 'SLC6A2', 'SLC6A3'].includes(g)],
+            ['Serotonin', g => /^HTR\d/.test(g) || ['TPH1', 'TPH2', 'SLC6A4'].includes(g)],
+            ['Acetylcholine', g => /^(CHRN|CHRM|CHRFAM)/.test(g) || ['ACHE', 'CHAT', 'SLC5A7', 'SLC18A3'].includes(g)],
+            ['GABA & glutamate', g => /^(GABR|GRIN|GRIA|GRIK|GRID|GRM\d|SLC17A|SLC1A[1-3]|SLC32A1|SLC6A1$)/.test(g) || ['GAD1', 'GAD2'].includes(g)],
+            ['Calcium channels', g => /^CACN/.test(g)],
+            ['Potassium channels', g => /^KCN/.test(g)],
+            ['Sodium & HCN channels', g => /^(SCN\d|HCN\d)/.test(g)],
+            ['Neuropeptides & hormones', g => /^(OPR[MDKL]|CNR\d|NPY|OXT|AVP|CRH|POMC|SST|VIP|PENK|PDYN|TAC\d|CCK|NR3C|GAL$|HCRT)/.test(g) || g === 'FKBP5'],
+        ];
+        const OTHER_GENE_GROUP = 'Other genes';
+        // fMRI terms by functional domain (Neurosynth term names as in the data)
+        const FMRI_DOMAINS = [
+            ['Emotion & motivation', ['addiction', 'arousal', 'aversive', 'emotions', 'pleasant', 'reward', 'anxiety', 'loss', 'sad', 'disgust', 'emotionRegulation', 'conditioning', 'food']],
+            ['Memory & learning', ['memory', 'learning', 'encoding', 'episodicMemory', 'autobiographical']],
+            ['Attention & executive', ['attention', 'decisionMaking', 'planning', 'workingMemory', 'arithmetic']],
+            ['Language', ['language', 'reading', 'semantic', 'speech', 'sentence']],
+            ['Social & self', ['face', 'social', 'theoryMind', 'selfReferential', 'defaultMode']],
+            ['Perception', ['hearing', 'sound', 'music', 'vision', 'touch', 'object', 'motion', 'imagery']],
+            ['Movement & space', ['movement', 'tapping', 'action', 'eyeMovements', 'navigation', 'spatial']],
+            ['Body state', ['pain', 'heartRate', 'sleep']],
+        ];
+        const OTHER_TERM_GROUP = 'Other terms';
+
+        function capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+
+        // For each label, its group; and the groups in key order with colour and marker.
+        function pointGroups(labels, isRegions, dataType) {
+            const groupOf = [];
+            const defs = new Map();
+            if (isRegions || dataType === 'dti') {
+                for (const name of labels) {
                     const meta = metadata.region_metadata.find(r => r.Name === name);
-                    const structName = meta ? meta.top_level_structure_name : 'brain';
-                    return nipySpectralColor(brainScale(structName));
-                });
-            } else {
-                return labels.map(() => '#5dade2');
+                    const g = meta ? meta.top_level_structure_name : 'brain';
+                    if (!defs.has(g)) defs.set(g, { name: capitalize(g), color: nipySpectralColor(brainScale(g)), symbol: 'circle', rank: -brainScale(g) });
+                    groupOf.push(g);
+                }
+                return { title: 'Brain structure', groupOf, groups: [...defs.entries()].sort((a, b) => a[1].rank - b[1].rank).map(([key, d]) => ({ key, ...d })) };
             }
+            const table = dataType === 'gene'
+                ? GENE_FAMILIES.map(([name, test]) => ({ name, test }))
+                : FMRI_DOMAINS.map(([name, terms]) => ({ name, test: x => terms.includes(x) }));
+            const otherName = dataType === 'gene' ? OTHER_GENE_GROUP : OTHER_TERM_GROUP;
+            const found = new Set();
+            for (const label of labels) {
+                const k = table.findIndex(e => e.test(label));
+                const name = k >= 0 ? table[k].name : otherName;
+                groupOf.push(name); found.add(name);
+            }
+            const groups = table.map((e, i) => ({ key: e.name, name: e.name, color: GROUP_PALETTE[i], symbol: GROUP_SYMBOLS[i] }))
+                .filter(g => found.has(g.key));
+            if (found.has(otherName)) groups.push({ key: otherName, name: otherName, ...OTHER_GROUP_STYLE });
+            return { title: dataType === 'gene' ? 'Gene family' : 'fMRI domain', groupOf, groups };
+        }
+
+        function colorDimRedPoints(labels, isRegions, dataType) {
+            const pg = pointGroups(labels, isRegions, dataType);
+            const style = Object.fromEntries(pg.groups.map(g => [g.key, g]));
+            return { colors: pg.groupOf.map(k => style[k].color), symbols: pg.groupOf.map(k => style[k].symbol), pg };
+        }
+
+        // One trace per group, so the plot's key lists every colour/marker with its meaning.
+        // Clicking a key entry hides or shows that group; double-click shows only that group.
+        function groupedScatterTraces(xs, ys, labels, pg, base) {
+            return pg.groups.map(g => {
+                const idx = pg.groupOf.map((k, i) => k === g.key ? i : -1).filter(i => i >= 0);
+                return {
+                    ...base,
+                    x: idx.map(i => xs[i]), y: idx.map(i => ys[i]), text: idx.map(i => labels[i]),
+                    name: g.name, legendgroup: g.key, showlegend: true,
+                    marker: { ...base.marker, color: g.color, symbol: g.symbol,
+                              line: { color: g.symbol.endsWith('-open') ? g.color : '#e8eef5', width: g.symbol.endsWith('-open') ? 2 : 1 } }
+                };
+            });
+        }
+
+        function groupKeyLayout(pg) {
+            return {
+                showlegend: true,
+                legend: {
+                    orientation: 'v', x: 1.02, xanchor: 'left', y: 1, yanchor: 'top',
+                    title: { text: pg.title, font: { color: '#b0c4de', size: 12 } },
+                    font: { color: '#e8eef5', size: 11 }, itemsizing: 'constant',
+                    bgcolor: 'rgba(0,0,0,0)', tracegroupgap: 2
+                }
+            };
         }
 
         function updateDimRed() {
@@ -2681,7 +2829,7 @@
             const isRegions = prep.isRegions;
             const fit = simplePCA(prep.sourceData, 2);
             const { pca, pointLabels, colLabels } = pcaForDisplay(fit, prep.pointLabels, prep.colLabels, prep.pointVisible, prep.colVisible);
-            const colors = colorDimRedPoints(pointLabels, isRegions);
+            const { colors, symbols, pg } = colorDimRedPoints(pointLabels, isRegions, dataType);
 
             const pointsLabel = isRegions ? 'Brain Areas' : getFeatureLabel(dataType);
             const modalityLabel = getModalityLabel(dataType);
@@ -2689,8 +2837,8 @@
             const pc2Var = pca.varExplained[1] ? pca.varExplained[1].toFixed(1) : '?';
             const descEl = document.getElementById('pcaDescription');
             descEl.textContent = isRegions
-                ? `PCA of brain areas in ${modalityLabel.toLowerCase()} space. Points colored by brain structure. PC1 explains ${pc1Var}% of variance, PC2 explains ${pc2Var}%.${anchorNote(dataType)}`
-                : `PCA of ${pointsLabel.toLowerCase()} with brain areas as dimensions (${modalityLabel.toLowerCase()} data). PC1: ${pc1Var}%, PC2: ${pc2Var}%.${anchorNote(dataType)}`;
+                ? `PCA of brain areas in ${modalityLabel.toLowerCase()} space. Points colored by brain structure (key at right; click an entry to hide or show it). PC1 explains ${pc1Var}% of variance, PC2 explains ${pc2Var}%.${anchorNote(dataType)}`
+                : `PCA of ${pointsLabel.toLowerCase()} with brain areas as dimensions (${modalityLabel.toLowerCase()} data). Points colored by ${pg.title.toLowerCase()} (key at right; click an entry to hide or show it). PC1: ${pc1Var}%, PC2: ${pc2Var}%.${anchorNote(dataType)}`;
 
             const trace = {
                 x: pca.map(p => p[0]),
@@ -2705,24 +2853,25 @@
                     color: colors,
                     line: { color: '#e8eef5', width: 1 }
                 },
-                hovertemplate: '<b>%{text}</b><br>PC1: %{x:.2f}<br>PC2: %{y:.2f}<extra></extra>'
+                hovertemplate: '<b>%{text}</b><br>%{fullData.name}<br>PC1: %{x:.2f}<br>PC2: %{y:.2f}<extra></extra>'
             };
 
             const titleText = `PCA — ${pointsLabel} — ${modalityLabel}`;
 
             const layout = {
                 ...PLOTLY_DARK_LAYOUT,
-                height: 600,
+                ...groupKeyLayout(pg),
+                height: Math.max(600, 200 + 21 * pg.groups.length),   // room for every key entry
                 dragmode: 'zoom',
                 title: { text: titleText, font: { color: '#b0c4de', size: 14 }, x: 0.5 },
                 xaxis: { title: `PC1 (${pc1Var}%)`, gridcolor: 'rgba(255,255,255,0.1)', zerolinecolor: 'rgba(255,255,255,0.1)' },
                 yaxis: { title: `PC2 (${pc2Var}%)`, gridcolor: 'rgba(255,255,255,0.1)', zerolinecolor: 'rgba(255,255,255,0.1)' }
             };
 
-            Plotly.newPlot('dimredPlot', [trace], layout, PLOTLY_CONFIG);
+            Plotly.newPlot('dimredPlot', groupedScatterTraces(trace.x, trace.y, pointLabels, pg, trace), layout, PLOTLY_CONFIG);
 
             // Store PCA results for auxiliary plots
-            window._lastPCA = { pca, pointLabels, colors, isRegions, colLabels, dataType, pointsType, modalityLabel, pointsLabel };
+            window._lastPCA = { pca, pointLabels, colors, symbols, isRegions, colLabels, dataType, pointsType, modalityLabel, pointsLabel };
 
             // Update auxiliary plots (biplot and loadings bar)
             updateBiplot();
@@ -2746,7 +2895,7 @@
                 mode: 'markers',
                 type: 'scatter',
                 text: p.pointLabels,
-                marker: { size: 6, color: p.colors, line: { color: '#e8eef5', width: 0.5 } },
+                marker: { size: 6, color: p.colors, symbol: p.symbols, line: { color: '#e8eef5', width: 0.5 } },
                 hovertemplate: '<b>%{text}</b><br>PC1: %{x:.2f}<br>PC2: %{y:.2f}<extra></extra>',
                 name: p.isRegions ? 'Brain Areas' : 'Features',
                 showlegend: false
@@ -3154,8 +3303,10 @@
             };
         }
 
+        let umapRerun = false;
         function runUmap() {
-            if (umapRunning) return;
+            // A dropdown change made while a run is going is remembered and run afterwards
+            if (umapRunning) { umapRerun = true; return; }
             umapRunning = true;
 
             const dataType = document.getElementById('umapDataType').value;
@@ -3213,7 +3364,7 @@
                     const embedding = keep ? keep.map(i => fullEmbedding[i]) : fullEmbedding;
                     const pointLabels = keep ? keep.map(i => allPointLabels[i]) : allPointLabels;
 
-                    const colors = colorDimRedPoints(pointLabels, isRegions);
+                    const { colors, pg } = colorDimRedPoints(pointLabels, isRegions, dataType);
 
                     const trace = {
                         x: embedding.map(p => p[0]),
@@ -3228,14 +3379,15 @@
                             color: colors,
                             line: { color: '#e8eef5', width: 1 }
                         },
-                        hovertemplate: '<b>%{text}</b><br>UMAP 1: %{x:.2f}<br>UMAP 2: %{y:.2f}<extra></extra>'
+                        hovertemplate: '<b>%{text}</b><br>%{fullData.name}<br>UMAP 1: %{x:.2f}<br>UMAP 2: %{y:.2f}<extra></extra>'
                     };
 
                     const titleText = `UMAP — ${pointsLabel} — ${modalityLabel}`;
 
                     const layout = {
                         ...PLOTLY_DARK_LAYOUT,
-                        height: 600,
+                        ...groupKeyLayout(pg),
+                        height: Math.max(600, 200 + 21 * pg.groups.length),   // room for every key entry
                         dragmode: 'zoom',
                         title: { text: titleText, font: { color: '#b0c4de', size: 14 }, x: 0.5 },
                         xaxis: { title: 'UMAP 1', gridcolor: 'rgba(255,255,255,0.1)', zerolinecolor: 'rgba(255,255,255,0.1)' },
@@ -3250,9 +3402,9 @@
                         }]
                     };
 
-                    Plotly.newPlot('umapPlot', [trace], layout, PLOTLY_CONFIG);
+                    Plotly.newPlot('umapPlot', groupedScatterTraces(trace.x, trace.y, pointLabels, pg, trace), layout, PLOTLY_CONFIG);
 
-                    const ptDesc = isRegions ? 'Points colored by brain structure.' : `Each point is a ${getFeatureLabel(dataType).toLowerCase().replace(/s$/, '')}.`;
+                    const ptDesc = isRegions ? 'Points colored by brain structure (key at right).' : `Each point is a ${getFeatureLabel(dataType).toLowerCase().replace(/s$/, '')}, colored by ${pg.title.toLowerCase()} (key at right).`;
                     const kUsed = Math.min(nNeighbors, fullEmbedding.length - 1);
                     statusEl.innerHTML = `UMAP complete &mdash; n_neighbors=${nNeighbors}${kUsed < nNeighbors ? ` (capped at ${kUsed}: only ${fullEmbedding.length} points)` : ''}, min_dist=${minDist}, ${nEpochs} epochs, spread=${spread}, seed=${seed}. ${ptDesc}${anchorNote(dataType)}`;
                 } catch (e) {
@@ -3261,6 +3413,7 @@
                 btn.textContent = 'Run UMAP';
                 btn.style.opacity = '1';
                 umapRunning = false;
+                if (umapRerun) { umapRerun = false; runUmap(); }
             }, 50);
         }
 
@@ -3835,11 +3988,27 @@
             } else if (dataType === 'dti') {
                 colLabels = metadata.dti_regions;
                 rowLabels = dtiData.map(r => r.Row);
-                matrix = dtiMatrixNoSelf(colLabels);
+                matrix = dtiMatrixWithSelf(colLabels, document.getElementById('cgDtiSelf').value);
             } else {
                 colLabels = metadata.fmri_functions;
                 rowLabels = fmriData.map(r => r.Row);
                 matrix = fmriData.map(r => colLabels.map(f => r[f] || 0));
+            }
+            const isDTI = dataType === 'dti';
+            const dtiSelf = document.getElementById('cgDtiSelf').value;
+            const dtiScale = document.getElementById('cgDtiScale').value;
+            document.getElementById('cgDtiOptions').style.display = isDTI ? 'block' : 'none';
+            if (isDTI) {
+                const notes = {
+                    top: 'The connectome measures no connection from a region to itself. Here the clusters are computed as if the diagonal were not there, and the diagonal is then drawn at the top of the colour scale so the matrix reads around it.',
+                    mean: 'Each region&rsquo;s self connection is set to its mean connection. This is neutral: the clusters match a clustering that ignores the diagonal, but the diagonal does not stand out.',
+                    lowrank: 'Each self connection is the value a simple model of the whole matrix (rank 3) predicts. Also neutral for the clusters; the diagonal is only partly visible.',
+                    rowmax: 'Each self connection is set to the region&rsquo;s own strongest connection. The diagonal now takes part in the clustering and shifts some groups.',
+                    matrixmax: 'Every self connection is set to the strongest connection in the matrix. The diagonal takes part in the clustering and shifts some groups.'
+                };
+                document.getElementById('cgDtiNote').innerHTML = notes[dtiSelf] +
+                    (dtiScale === 'raw' ? ' Colours show connection strength (log streamline density) on one scale, so the picture is symmetric about the diagonal; clustering still uses the column z-scores.' : '') +
+                    ' Rows and columns share one order, so the diagonal is a straight line.';
             }
 
             // Z-score normalize each column
@@ -3867,8 +4036,11 @@
                 zMatrix = zFull.map(row => row.filter((_, j) => colVisible[j]));
                 colLabels = colLabels.filter((_, j) => colVisible[j]);
             }
-            const transposed = colLabels.map((_, ci) => zMatrix.map(row => row[ci]));
-            const colResult = hierarchicalCluster(transposed, metric, linkage);
+            // DTI rows and columns are the same regions: give the columns the rows' tree and order, so
+            // the self connections form a straight diagonal. Other data cluster their columns separately.
+            const sharedOrder = isDTI && colLabels.length === rowLabels.length && colLabels.every((c, i) => c === rowLabels[i]);
+            const colResult = sharedOrder ? rowResult
+                : hierarchicalCluster(colLabels.map((_, ci) => zMatrix.map(row => row[ci])), metric, linkage);
 
             // Store state
             cgState.rowTree = rowResult.tree;
@@ -3887,7 +4059,18 @@
             // Reorder data
             const orderedRows = rowResult.order.map(i => rowLabels[i]);
             const orderedCols = colResult.order.map(i => colLabels[i]);
-            const orderedZ = rowResult.order.map(ri => colResult.order.map(ci => zMatrix[ri][ci]));
+            // What the cells show: normally the column z-scores. For DTI, optionally raw connection
+            // strength, and with 'top' the diagonal is drawn at the top of the colour scale.
+            let shownMatrix = zMatrix;
+            if (isDTI && dtiScale === 'raw') shownMatrix = matrix;
+            let diagShown = null;
+            if (isDTI && dtiSelf === 'top') {
+                let mx = -Infinity;
+                shownMatrix.forEach((r, i) => r.forEach((x, j) => { if (rowLabels[i] !== colLabels[j] && Math.abs(x) > mx) mx = dtiScale === 'raw' ? x : Math.abs(x); }));
+                diagShown = mx;
+                shownMatrix = shownMatrix.map((r, i) => r.map((x, j) => rowLabels[i] === colLabels[j] ? diagShown : x));
+            }
+            const orderedZ = rowResult.order.map(ri => colResult.order.map(ci => shownMatrix[ri][ci]));
             const nRows = orderedRows.length;
             const nCols = orderedCols.length;
 
@@ -3919,8 +4102,8 @@
                 x: Array.from({ length: nCols }, (_, i) => i),
                 y: Array.from({ length: nRows }, (_, i) => i),
                 type: 'heatmap',
-                colorscale: colorscale,
-                zmid: 0,
+                colorscale: (isDTI && dtiScale === 'raw') ? [[0, '#ffffff'], [0.5, '#ff8080'], [1, '#b00000']] : colorscale,
+                ...((isDTI && dtiScale === 'raw') ? { zmin: 0 } : { zmid: 0 }),
                 xgap: 0.5,
                 ygap: 0.5,
                 xaxis: 'x',
@@ -3928,13 +4111,20 @@
                 colorbar: {
                     len: 0.25, thickness: 10,
                     x: 1.22, y: 0.45, yanchor: 'middle',
-                    title: { text: 'Z-score', side: 'right', font: { color: '#8aacc8', size: 10 } },
+                    title: { text: (isDTI && dtiScale === 'raw') ? 'Connection' : 'Z-score', side: 'right', font: { color: '#8aacc8', size: 10 } },
                     tickmode: 'auto', nticks: 5,
                     tickfont: { color: '#b0c4de', size: 9 },
                     outlinecolor: 'rgba(255,255,255,0.15)', outlinewidth: 1
                 },
-                hovertemplate: '<b>Region:</b> %{customdata[0]}<br><b>Feature:</b> %{customdata[1]}<br><b>Z-score:</b> %{z:.3f}<extra></extra>',
-                customdata: orderedRows.map((r, ri) => orderedCols.map((c, ci) => [r, c]))
+                hovertemplate: isDTI
+                    ? '<b>Region:</b> %{customdata[0]}<br><b>Connected to:</b> %{customdata[1]}<br>%{customdata[2]}<extra></extra>'
+                    : '<b>Region:</b> %{customdata[0]}<br><b>Feature:</b> %{customdata[1]}<br><b>Z-score:</b> %{z:.3f}<extra></extra>',
+                customdata: orderedRows.map((r, ri) => orderedCols.map((c, ci) => {
+                    if (!isDTI) return [r, c];
+                    const v = orderedZ[ri][ci];
+                    if (r === c) return [r, c, dtiSelf === 'top' ? '<b>Self:</b> not measured (drawn at top of scale)' : `<b>Self (assumed):</b> ${v.toFixed(3)}`];
+                    return [r, c, `<b>${dtiScale === 'raw' ? 'Connection' : 'Z-score'}:</b> ${v.toFixed(3)}`];
+                }))
             };
 
             // Build dendrogram line traces
