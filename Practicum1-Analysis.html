@@ -4966,8 +4966,72 @@
             'area-selection': { refHeight: 346, scale: 0.45, offsetX: 16, offsetY: 45 },
             'gene-maps': { refHeight: 816, scale: 1.162, offsetX: 41, offsetY: 40 },
             'fmri-maps': { refHeight: 816, scale: 1.162, offsetX: 41, offsetY: 40 },
-            'dti-maps': { refHeight: 983, scale: 1.36, offsetX: 31, offsetY: 92 }
+            // DTI pictures differ in height (taller titles), so each has its own measured placement below
+            'dti-maps': { refHeight: 823, scale: 1.163, offsetX: 39.5, offsetY: 39.5 }
         };
+
+        // Measured placement of the labelled map in each DTI picture, in that picture's own pixels:
+        // [scale, offsetX, offsetY]. Fitted by matching the map's outline lines to each picture's black
+        // lines (December 2026); re-measure if the DTI pictures are re-rendered.
+        const DTI_PICTURE_LAYOUT = {
+            'amygdala': [1.163, 39.5, 39.5],
+            'angular_gyrus': [1.163, 39.5, 70],
+            'caudate': [1.163, 39.5, 39.5],
+            'cingulate_gyrus_frontal_part': [1.163, 39.5, 39.5],
+            'cingulate_gyrus_parietal_part': [1.163, 39.5, 39.5],
+            'cingulate_gyrus_retrosplenial_part': [1.163, 39.5, 88],
+            'cuneus': [1.163, 39.5, 39.5],
+            'frontal_operculum': [1.163, 39.5, 119.5],
+            'frontal_pole': [1.163, 39.5, 40.5],
+            'fusiform_gyrus': [1.163, 39.5, 77.5],
+            'globus_pallidus': [1.1625, 40.5, 85],
+            'gyrus_rectus': [1.163, 39.5, 52],
+            'hippocampus': [1.1625, 40.5, 65.5],
+            'inferior_frontal_gyrus': [1.163, 39.5, 154],
+            'inferior_occipital_gyrus': [1.163, 39.5, 39.5],
+            'inferior_temporal_gyrus': [1.163, 39.5, 39.5],
+            'insula': [1.163, 39.5, 39.5],
+            'lingual_gyrus': [1.1625, 39.5, 59],
+            'middle_frontal_gyrus': [1.163, 39.5, 149.5],
+            'middle_temporal_gyrus': [1.163, 39.5, 181],
+            'nucleus_accumbens': [1.163, 39.5, 144.5],
+            'occipital_pole': [1.1625, 39.5, 63.5],
+            'occipito-temporal_gyrus': [1.163, 39.5, 39.5],
+            'orbital_gyrus': [1.163, 39.5, 55],
+            'paracentral_lobule': [1.163, 39.5, 125],
+            'parahippocampal_gyrus': [1.163, 39.5, 193.5],
+            'planum_polare': [1.163, 39.5, 77.5],
+            'planum_temporale': [1.163, 39.5, 127.5],
+            'postcentral_gyrus': [1.1625, 40.5, 116.5],
+            'posterior_orbital_gyrus': [1.163, 39.5, 39.5],
+            'precentral_gyrus': [1.1625, 40.5, 103.5],
+            'precuneus': [1.163, 39.5, 39.5],
+            'putamen': [1.163, 39.5, 39.5],
+            'subcallosal_cingulate_gyrus': [1.163, 39.5, 39.5],
+            'superior_frontal_gyrus': [1.163, 39.5, 167],
+            'superior_occipital_gyrus': [1.163, 39.5, 39.5],
+            'superior_parietal_lobule': [1.163, 39.5, 39.5],
+            'superior_rostral_gyrus': [1.1625, 39.5, 166.5],
+            'superior_temporal_gyrus': [1.163, 39.5, 39.5],
+            'supramarginal_gyrus': [1.1625, 39.5, 156],
+            'temporal_pole': [1.163, 39.5, 71.5],
+            'thalamus': [1.163, 39.5, 39.5],
+            'transverse_gyri': [1.1625, 40.5, 86.5],
+        };
+
+        // How map pixel (x, y) is placed in a map picture, in the picture's natural pixels
+        function pictureLayout(el) {
+            const src = decodeURIComponent(el.src || '');
+            const folder = Object.keys(MAP_PICTURE_LAYOUT).find(f => src.includes('/' + f + '/'));
+            if (!folder) return null;
+            if (folder === 'dti-maps') {
+                const m = src.match(/dti-maps\/([^\/?#]+)_expression_map\.png/);
+                const t = m && DTI_PICTURE_LAYOUT[m[1]];
+                if (t) return { scale: t[0], offX: t[1], offY: t[2] };
+            }
+            const L = MAP_PICTURE_LAYOUT[folder], k = el.naturalHeight / L.refHeight;
+            return { scale: k * L.scale, offX: k * L.offsetX, offY: k * L.offsetY };
+        }
 
         function mapTooltipEl() {
             let tip = document.getElementById('mapHoverTip');
@@ -5001,13 +5065,11 @@
             if (!rect.width || !rect.height) return null;
             if (el.tagName === 'IMG') {
                 if (!el.naturalWidth) return null;
-                const folder = Object.keys(MAP_PICTURE_LAYOUT).find(f => decodeURIComponent(el.src).includes('/' + f + '/'));
-                if (!folder) return null;
-                const L = MAP_PICTURE_LAYOUT[folder];
-                const k = el.naturalHeight / L.refHeight;        // pictures in a folder share a height; widths vary with the colour bar
-                const px = (ev.clientX - rect.left) * el.naturalWidth / rect.width / k;
-                const py = (ev.clientY - rect.top) * el.naturalHeight / rect.height / k;
-                return regionAtMapPixel((px - L.offsetX) / L.scale, (py - L.offsetY) / L.scale);
+                const L = pictureLayout(el);
+                if (!L) return null;
+                const px = (ev.clientX - rect.left) * el.naturalWidth / rect.width;
+                const py = (ev.clientY - rect.top) * el.naturalHeight / rect.height;
+                return regionAtMapPixel((px - L.offX) / L.scale, (py - L.offY) / L.scale);
             }
             const offY = Number(el.dataset.mapOffsetY || 0);
             return regionAtMapPixel((ev.clientX - rect.left) * el.width / rect.width, (ev.clientY - rect.top) * el.height / rect.height - offY);
@@ -5349,10 +5411,9 @@
         function mapPlacement(el) {
             if (el.tagName === 'IMG') {
                 if (!el.naturalWidth) return null;
-                const folder = Object.keys(MAP_PICTURE_LAYOUT).find(f => decodeURIComponent(el.src).includes('/' + f + '/'));
-                if (!folder) return null;
-                const L = MAP_PICTURE_LAYOUT[folder], k = el.naturalHeight / L.refHeight;
-                return { W: el.naturalWidth, H: el.naturalHeight, scale: k * L.scale, offX: k * L.offsetX, offY: k * L.offsetY };
+                const L = pictureLayout(el);
+                if (!L) return null;
+                return { W: el.naturalWidth, H: el.naturalHeight, scale: L.scale, offX: L.offX, offY: L.offY };
             }
             if (!el.width || el.width < 400) return null;            // canvas not drawn yet
             return { W: el.width, H: el.height, scale: 1, offX: 0, offY: Number(el.dataset.mapOffsetY || 0) };
