@@ -426,7 +426,7 @@
     },
     {
       "Name": "mesencephalon",
-      "structure_abbreviation": null,
+      "structure_abbreviation": "MES",
       "top_level_structure_name": "mesencephalon",
       "Brain Map ID-1": "180,183,201,218",
       "n_allen_samples": 48,
@@ -523,7 +523,7 @@
     {
       "Name": "piriform cortex",
       "structure_abbreviation": "Pir",
-      "top_level_structure_name": "brain",
+      "top_level_structure_name": "temporal lobe",
       "Brain Map ID-1": "67",
       "n_allen_samples": 3,
       "n_allen_donors": 3

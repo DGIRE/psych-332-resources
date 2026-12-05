@@ -1146,7 +1146,7 @@
             <section class="section">
                 <div class="section-label">Static Visualization</div>
                 <h2>Gene Expression Heatmap</h2>
-                <p style="color: #8aacc8; font-size: 14px; margin-bottom: 20px;">Z-score normalized expression levels across all brain regions and genes. Rows sorted by anatomical hierarchy.</p>
+                <p style="color: #8aacc8; font-size: 14px; margin-bottom: 20px;">Expression of each course gene in each region, as the z-score shown in the Gene Explorer: 0 is the gene&rsquo;s whole-brain average, +1 is one standard deviation above it. Compare regions within a gene (down a column), not genes with each other. Rows sorted by anatomical hierarchy.</p>
                 <div id="geneExpressionHeatmap" class="chart-container"></div>
                 <div class="export-group">
                     <button class="export-btn" onclick="savePlotlyAsPNG('geneExpressionHeatmap', 'gene_expression_heatmap')">&#128190; Save as PNG</button>
@@ -1436,6 +1436,7 @@
                         <option value="functions">Functions</option>
                     </select>
                 </div>
+                <p class="data-note" style="font-size: 13px;"><strong>Reading the rank plot:</strong> it orders genes (or fMRI terms) within one region, but each gene&rsquo;s value is measured against that gene&rsquo;s own whole-brain average, and each fMRI term has its own spread. A gene near the top is unusually high <em>for that gene</em> in this region; it does not have more mRNA than a gene lower down, and the same holds for terms. To compare regions on one gene or term, use the Gene Explorer or the fMRI Functional Explorer.</p>
                 <div id="structureContent"></div>
             </section>
 
@@ -1468,7 +1469,7 @@
             <section class="section">
                 <div class="section-label">Interactive Visualization</div>
                 <h2>DTI Connectivity Explorer</h2>
-                <p style="color: #8aacc8; font-size: 14px; margin-bottom: 16px;">Structural connectivity of the chosen region with each of the other 42 DTI regions (log streamline density, HCP group connectome). The region itself is left out of the plots. Brainstem, cerebellar and other small structures have no DTI data and are left white on the maps.</p>
+                <p style="color: #8aacc8; font-size: 14px; margin-bottom: 16px;">Structural connectivity of the chosen region with each of the other 42 DTI regions (log streamline density, HCP group connectome). The region itself is left out of the plots. The 19 course regions that the connectome does not cover (brainstem, cerebellum and cerebellar nuclei, hypothalamus, epithalamus, small midbrain nuclei, and basal-forebrain and olfactory areas such as the septal nuclei, substantia innominata, piriform cortex and claustrum) have no DTI data and are shown in light grey on the maps; the chosen region is dark grey.</p>
                 <div class="control-group">
                     <label for="dtiTargetSelect">Select Target Region:</label>
                     <select id="dtiTargetSelect"></select>
@@ -1532,6 +1533,13 @@
             'cingulate gyrus': 0.77, 'insula': 0.82, 'occipital lobe': 0.86, 'temporal lobe': 0.91,
             'parietal lobe': 0.95, 'frontal lobe': 1.00, 'brain': 0.50
         };
+
+        // Position of a structure group on the brain scale. 0 is a real value (myelencephalon),
+        // so fall back to 0.5 only when the group is missing, not when the value is 0.
+        function brainScale(group) {
+            const v = BRAIN_SCALE_DICT[group];
+            return (typeof v === 'number') ? v : 0.5;
+        }
 
         // Complete pixel ID -> data region name mapping (237 IDs from brain map + region_id_map)
         const PIXEL_TO_REGION = {
@@ -2376,10 +2384,7 @@
             if (urlRegion && !regionNames.includes(urlRegion)) {
                 notices.push(`<strong>${escapeHtml(urlRegion)}</strong> is not a course region, so the Structure Selector is showing <strong>${initRegion}</strong>.`);
             } else if (urlRegion && !metadata.dti_regions.includes(urlRegion)) {
-                notices.push(`No DTI (structural connectivity) data for <strong>${escapeHtml(urlRegion)}</strong>: the Human Connectome Project connectome used here does not cover the brainstem, cerebellum, hypothalamus or small nuclei. The DTI Explorer is showing <strong>${initDTI}</strong>; ${escapeHtml(urlRegion)} is left blank on DTI maps.`);
-            }
-            if (urlRegion && regionNames.includes(urlRegion) && !fmriData.some(r => r.Row === urlRegion)) {
-                notices.push(`No fMRI data for <strong>${escapeHtml(urlRegion)}</strong>; it is left blank (white) on the fMRI function maps and absent from the fMRI bar plots.`);
+                notices.push(`No DTI (structural connectivity) data for <strong>${escapeHtml(urlRegion)}</strong>: the Human Connectome Project connectome used here has no region for it (it does not cover the brainstem, cerebellum, hypothalamus, epithalamus, small midbrain nuclei, or basal-forebrain and olfactory areas such as the septal nuclei, piriform cortex and claustrum). The DTI Explorer is showing <strong>${initDTI}</strong>; ${escapeHtml(urlRegion)} is shown in light grey on DTI maps.`);
             }
             if (urlFunc && !resolvedFunc) {
                 notices.push(`<strong>${escapeHtml(urlFunc)}</strong> is not one of the 50 Neurosynth terms in the course data, so the fMRI Explorer is showing <strong>${initFunc}</strong>.`);
@@ -2467,8 +2472,8 @@
         function buildGeneExpressionHeatmap() {
             // Sort regions by brain scale
             const sortedRegions = [...geneExpressionData].sort((a, b) => {
-                const scaleA = BRAIN_SCALE_DICT[a.top_level_structure_name] || 0.5;
-                const scaleB = BRAIN_SCALE_DICT[b.top_level_structure_name] || 0.5;
+                const scaleA = brainScale(a.top_level_structure_name);
+                const scaleB = brainScale(b.top_level_structure_name);
                 return scaleA - scaleB;
             });
 
@@ -2483,25 +2488,25 @@
                 zScores.push(row);
             }
 
-            // Standardize each gene
-            for (let j = 0; j < genes.length; j++) {
-                const col = zScores.map(row => row[j]);
-                const std = standardize(col);
-                for (let i = 0; i < zScores.length; i++) {
-                    zScores[i][j] = std[i];
-                }
-            }
+            // Plot the stored values as they are: each is already a z-score against the gene's
+            // whole-brain average (Allen samples), the same number the Gene Explorer shows.
+            // Re-standardizing here would stretch flat, weak-data genes into strong-looking patterns.
+            let absMax = 0;
+            for (const row of zScores) for (const v of row) absMax = Math.max(absMax, Math.abs(v));
+            absMax = absMax || 1;
 
             const yticklabels = sortedRegions.map(r => r.Name);
-            const yticklabelColors = sortedRegions.map(r => nipySpectralColor(BRAIN_SCALE_DICT[r.top_level_structure_name] || 0.5));
+            const yticklabelColors = sortedRegions.map(r => nipySpectralColor(brainScale(r.top_level_structure_name)));
 
             const trace = {
                 z: zScores,
                 x: genes,
                 y: yticklabels,
                 type: 'heatmap',
-                colorscale: 'BWR',
-                zmid: 0,
+                colorscale: [[0, '#0000ff'], [0.25, '#8080ff'], [0.5, '#ffffff'], [0.75, '#ff8080'], [1, '#ff0000']],
+                zmin: -absMax,
+                zmax: absMax,
+                colorbar: { title: { text: 'z', side: 'right' } },
                 hovertemplate: '<b>%{y}</b><br>Gene: %{x}<br>Z-score: %{z:.2f}<extra></extra>'
             };
 
@@ -2552,8 +2557,8 @@
             const sortedRegions = [...metadata.dti_regions].sort((a, b) => {
                 const metaA = metadata.region_metadata.find(r => r.Name === a);
                 const metaB = metadata.region_metadata.find(r => r.Name === b);
-                const scaleA = BRAIN_SCALE_DICT[(metaA && metaA.top_level_structure_name) || 'brain'] || 0.5;
-                const scaleB = BRAIN_SCALE_DICT[(metaB && metaB.top_level_structure_name) || 'brain'] || 0.5;
+                const scaleA = brainScale((metaA && metaA.top_level_structure_name) || 'brain');
+                const scaleB = brainScale((metaB && metaB.top_level_structure_name) || 'brain');
                 return scaleA - scaleB;
             });
 
@@ -2569,7 +2574,7 @@
 
             const yticklabelColors = sortedRegions.map(r => {
                 const meta = metadata.region_metadata.find(m => m.Name === r);
-                const scale = BRAIN_SCALE_DICT[(meta && meta.top_level_structure_name) || 'brain'] || 0.5;
+                const scale = brainScale((meta && meta.top_level_structure_name) || 'brain');
                 return nipySpectralColor(scale);
             });
 
@@ -2662,7 +2667,7 @@
                 return labels.map(name => {
                     const meta = metadata.region_metadata.find(r => r.Name === name);
                     const structName = meta ? meta.top_level_structure_name : 'brain';
-                    return nipySpectralColor(BRAIN_SCALE_DICT[structName] || 0.5);
+                    return nipySpectralColor(brainScale(structName));
                 });
             } else {
                 return labels.map(() => '#5dade2');
@@ -3890,7 +3895,7 @@
             const rowColors = orderedRows.map(name => {
                 const meta = metadata.region_metadata.find(r => r.Name === name);
                 const structName = meta ? meta.top_level_structure_name : 'brain';
-                return nipySpectralColor(BRAIN_SCALE_DICT[structName] || 0.5);
+                return nipySpectralColor(brainScale(structName));
             });
 
             // BWR colorscale
@@ -4313,7 +4318,7 @@
 
             const colors = sorted.map(d => {
                 const region = geneExpressionData.find(r => r.Name === d.region);
-                return nipySpectralColor(BRAIN_SCALE_DICT[region.top_level_structure_name] || 0.5);
+                return nipySpectralColor(brainScale(region.top_level_structure_name));
             });
 
             const trace2 = {
@@ -4415,7 +4420,7 @@
 
             const colors = sorted.map(d => {
                 const meta = metadata.region_metadata.find(m => m.Name === d.region);
-                const scale = BRAIN_SCALE_DICT[(meta && meta.top_level_structure_name) || 'brain'] || 0.5;
+                const scale = brainScale((meta && meta.top_level_structure_name) || 'brain');
                 return nipySpectralColor(scale);
             });
 
@@ -4501,7 +4506,7 @@
 
             const colors = sorted.map(d => {
                 const meta = metadata.region_metadata.find(m => m.Name === d.region);
-                const scale = BRAIN_SCALE_DICT[(meta && meta.top_level_structure_name) || 'brain'] || 0.5;
+                const scale = brainScale((meta && meta.top_level_structure_name) || 'brain');
                 return nipySpectralColor(scale);
             });
 
@@ -5783,14 +5788,38 @@
 
         function drawDTIOnBrainMap(canvasId, targetRegion) {
             const dtiIndex = {};
-            for (const row of dtiData) dtiIndex[row.Row] = row[targetRegion] || 0;
+            for (const row of dtiData) if (row.Row !== targetRegion) dtiIndex[row.Row] = row[targetRegion] || 0;
             drawBrainHeatmap(canvasId, {
                 valueMap: buildPixelValueMap(name => dtiIndex[name]),
                 title: `DTI Connectivity Map For: ${targetRegion}`,
                 colorFn: getRedsColor,
                 colorbarLabel: 'Connectivity',
-                centerAtZero: false
+                centerAtZero: false,
+                minOverride: 0
             });
+            // Match the pre-drawn maps: the seed region dark grey, regions not in the connectome light grey
+            const inDTI = new Set(metadata.dti_regions);
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            const offY = parseInt(canvas.dataset.mapOffsetY || '0', 10);
+            const bmW = labeledBrainMap.width, bmH = labeledBrainMap.height;
+            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const px = img.data;
+            for (let y = 0; y < bmH; y++) {
+                const row = decodedBrainMap[y];
+                if (!row) continue;
+                for (let x = 0; x < Math.min(row.length, bmW); x++) {
+                    const name = PIXEL_TO_REGION[effectivePixelId(row[x], x, y)];
+                    if (!name) continue;
+                    let c = null;
+                    if (name === targetRegion) c = [51, 51, 51];
+                    else if (!inDTI.has(name)) c = [217, 217, 217];
+                    if (!c) continue;
+                    const ci = ((y + offY) * canvas.width + x) * 4;
+                    px[ci] = c[0]; px[ci + 1] = c[1]; px[ci + 2] = c[2]; px[ci + 3] = 255;
+                }
+            }
+            ctx.putImageData(img, 0, 0);
         }
 
         function drawFMRIOnBrainMap(canvasId, funcName) {

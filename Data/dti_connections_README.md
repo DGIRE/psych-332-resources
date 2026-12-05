@@ -35,15 +35,15 @@ On 3 December 2026 it replaced an earlier matrix whose source was undocumented. 
 
 ## How reliable is it?
 
-The same mapping was applied to a second, independent group connectome: the Lausanne dataset, with 70 adults, a different scanner and a different diffusion method (DSI with deterministic tractography; Griffa, Alemán-Gómez & Hagmann, 2019, https://doi.org/10.5281/zenodo.2872624). Over the 39 regions shared with the course matrix, the two public matrices agree closely (Spearman ρ = 0.82, or 0.76 after removing the effect of distance between regions). The current course matrix agrees with each of them only moderately (ρ = 0.40 with HCP and 0.43 with Lausanne). The same fill rule for shared-source pairs was used for both public matrices.
+The same mapping was applied to a second, independent group connectome: the Lausanne dataset, with 70 adults, a different scanner and a different diffusion method (DSI with deterministic tractography; Griffa, Alemán-Gómez & Hagmann, 2019, https://doi.org/10.5281/zenodo.2872624). Over the 39 regions shared with the course matrix, the two public matrices agree closely (Spearman ρ = 0.82, or 0.76 after removing the effect of distance between regions). The matrix this file replaced agreed with each of them only moderately (ρ = 0.40 with HCP and 0.43 with Lausanne); the current file is the HCP matrix. The same fill rule for shared-source pairs was used for both public matrices.
 
 ## Suggestions for use
 
 1. **On the website.** This file is read by `Practicum1-Analysis.html`.
    - `metadata.json` → `dti_regions` lists its 43 regions in the same order as the file.
    - The region maps in `Data/dti-maps/` were redrawn from this file.
-   - The only blank cells are the diagonal, which the page draws as 0.
-   - Region maps for the 12 regions that are no longer in the matrix are still in `Data/dti-maps/` but are no longer used.
+   - The only blank cells are the diagonal (a region with itself). The page leaves it blank on the connectivity heatmap, leaves the region out of its own DTI Explorer plots and maps (where it is drawn dark grey), and, for PCA, UMAP and the clustergram, fills it with the mean of that region's other connections so no region carries an artificial 0.
+   - Region maps for the 12 regions that are no longer in the matrix were moved to `Data/_to_delete/dti-maps/` and are not used.
 2. **Teach it as a ranking.** The values are log-scaled and depend on the tractography method. "Region A is among region B's strongest partners" is a safe statement; "A is twice as connected as B" is not.
 3. **Absence is weak evidence.** Tractography misses some real connections and invents some false ones, especially for long or crossing tracts. A 0 means "not reliably reconstructed", not "proven absent".
 4. **Hubs and networks.** For graph measures such as degree or strength, use the full symmetric matrix and ignore the diagonal. For a strict analysis, consider leaving out the 7 identical-source pairs, since their values are set by rule.

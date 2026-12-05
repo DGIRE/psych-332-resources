@@ -2,7 +2,7 @@
 // Cache-first strategy for HTML/CSS/JSON, Network-first for external resources
 
 // Bump this name whenever cached pages or data change, so returning visitors get the new versions.
-const CACHE_NAME = 'psych332-v3';
+const CACHE_NAME = 'psych332-v4';
 const URLS_TO_CACHE = [
   '/',
   '/index.html',

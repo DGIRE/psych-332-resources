@@ -14,6 +14,8 @@
 
 **Sample counts:** `metadata.json` gives `n_allen_samples` (all donors) and `n_allen_donors` for each region. Median 44 samples per region; 48 regions have samples from all six donors. Thin regions (under 10 samples): paraterminal gyrus (1), occipital pole (3), piriform cortex (3), parolfactory gyri (8), posterior orbital gyrus (8), subcallosal cingulate gyrus (8), superior rostral gyrus (9).
 
+**Region groups:** `top_level_structure_name` sets each region's color and its place in the anatomical ordering on the Data Analysis page. Piriform cortex is grouped with the temporal lobe (Allen files it only under "brain"), and mesencephalon has the abbreviation MES (changed 5 December 2026).
+
 **Quality:** `metadata.json` → `gene_info` gives, for each of the 150 genes, the probe used, its differential stability and the fraction of samples in which it is detected. Stability above about 0.5 means the regional pattern is reproducible across donors; below 0.2 the pattern is mostly noise. All 45 genes added in December 2026 have stability ≥ 0.5 and are detected in ≥ 50% of samples. 25 of the original 105 genes have weak data, with stability below 0.2 or detection in fewer than half the samples (many are expressed mainly outside the brain): DRD4, CHRNA5, CHRNA9, ENTHD1, HTR1B, ADRB3, CHRNA1, ADRA2B, DRD3, HTR1D, HTR3A, CACNA1S, KCNQ4, CHRNE, CHRNB3, CHRNB4, CHRNG, KCNA10, HTR6, SCN5A, HTR2B, HTR3D, HTR3E, KCNA7, CHRND.
 
 This replaces the earlier table, whose processing was not recorded and could not be reproduced (per-gene correlation with the rebuilt values: median r 0.72).
